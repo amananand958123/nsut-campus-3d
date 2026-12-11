@@ -1673,13 +1673,18 @@ function stopAR(){if(!AR)return;if(AR.stream)AR.stream.getTracks().forEach(t=>t.
  for(const o of AR.hid)o.visible=true;S.fog=AR.fog;R.setClearColor(0,1);tags.visible=false;C.fov=50;C.near=.5;C.updateProjectionMatrix();document.body.classList.remove('ar');AR=null;armsg.textContent=''}
 document.getElementById('arx').onclick=stopAR;document.getElementById('arl').onclick=()=>{if(AR)AR.nudge-=5};document.getElementById('arr').onclick=()=>{if(AR)AR.nudge+=5};
 const camBearing=()=>{const d=new THREE.Vector3(0,0,-1).applyQuaternion(C.quaternion);return Math.atan2(d.x,-d.z)*180/Math.PI};
-function arStep(dt,t){const g=GPS&&GPS.near?[GPS.x,GPS.y]:[C.position.x,-C.position.z];
+function snapToRoute(x,y,tol){if(!NAV)return[x,y];const p=NAV.pts;let b=1e9,q=[x,y];
+ for(let i=0;i+1<p.length;i++){const[a,c]=[p[i],p[i+1]],dx=c[0]-a[0],dy=c[1]-a[1],l=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/l)),X=a[0]+dx*t,Y=a[1]+dy*t,d=Math.hypot(X-x,Y-y);if(d<b){b=d;q=[X,Y]}}
+ return b<tol?q:[x,y]}
+function arStep(dt,t){let g=GPS&&GPS.near?[GPS.x,GPS.y]:[C.position.x,-C.position.z];
+ if(GPS&&GPS.near)g=snapToRoute(g[0],g[1],Math.min(20,Math.max(8,GPS.acc)));   // GPS wanders 5-15 m: keep the overlay on the path you are walking
  if(!AR.pos)AR.pos=g.slice();const k=Math.min(1,dt*1.5);AR.pos[0]+=(g[0]-AR.pos[0])*k;AR.pos[1]+=(g[1]-AR.pos[1])*k;   // smooth GPS jumps
  C.position.set(AR.pos[0],EYE,-AR.pos[1]);
  if(AR.o){const[a,b,gm]=AR.o.map(v=>v*Math.PI/180),so=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*Math.PI/180;
   eu.set(b,a,-gm,'YXZ');C.quaternion.setFromEuler(eu).multiply(qX).multiply(qT.setFromAxisAngle(zee,-so));
   if(!AR.abs&&AR.hdg!=null){let d=AR.hdg-camBearing()-AR.off;d=((d+540)%360)-180;AR.off+=d*Math.min(1,dt*2)}   // iOS: align to the compass heading
-  C.quaternion.premultiply(qT.setFromAxisAngle(new THREE.Vector3(0,1,0),-(AR.off+AR.nudge)*Math.PI/180))}
+  C.quaternion.premultiply(qT.setFromAxisAngle(new THREE.Vector3(0,1,0),-(AR.off+AR.nudge)*Math.PI/180));
+  if(AR.q){AR.q.slerp(C.quaternion,Math.min(1,dt*12));C.quaternion.copy(AR.q)}else AR.q=C.quaternion.clone()}   // ~80 ms smoothing: removes sensor jitter, still feels immediate
  else C.rotation.set(pitch,yaw,0,'YXZ');
  if(trail)trail.position.y=Math.sin(t*3)*.08;
  for(const s of tags.children){const d=Math.hypot(s.position.x-AR.pos[0],-s.position.z-AR.pos[1]);s.visible=d>12&&d<300;const sc=Math.max(3,d*.045);s.scale.set(sc*s.userData.w,sc,1)}
