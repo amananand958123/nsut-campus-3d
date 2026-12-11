@@ -1162,7 +1162,7 @@ const area=r=>{let s=0;for(let i=0,j=r.length-1;i<r.length;j=i++)s+=(r[j][0]+r[i
 const bbox=r=>{const xs=r.map(p=>p[0]),ys=r.map(p=>p[1]);return[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)]};
 
 THREE.ColorManagement.legacyMode=false;
-const R=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true,alpha:true});R.setPixelRatio(Math.min(2,devicePixelRatio));R.setSize(innerWidth,innerHeight);R.setClearColor(0,1);
+const R=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true,alpha:true});R.setPixelRatio(Math.min(matchMedia('(pointer:coarse)').matches?1.5:2,devicePixelRatio));R.setSize(innerWidth,innerHeight);R.setClearColor(0,1);
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.0;
 document.body.appendChild(R.domElement);
 const S=new THREE.Scene();S.fog=new THREE.Fog('#c9d6e0',300,2600);
@@ -1407,7 +1407,8 @@ let pts=[{"c": [77.041696, 28.611477], "h": 19.0, "r": 5.7}, {"c": [77.037308, 2
 if(!pts.length)for(const f of WOODS.features){const r=f.geometry.coordinates[0].map(P),[x0,x1,y0,y1]=bbox(r);
  for(let y=y0;y<y1;y+=7)for(let x=x0;x<x1;x+=7){const c=[x+(rnd()-.5)*5.6,y+(rnd()-.5)*5.6];if(inPoly(c[0],c[1],[r]))pts.push({x:c[0],y:c[1],h:7+rnd()*5,r:2+rnd()*2})}}
 const nTrees=pts.length;
-const blob=new THREE.SphereGeometry(1,14,10);{const p=blob.attributes.position,v=new THREE.Vector3();
+// crowns: ~7k instances are the bulk of the scene, so 10x7 segments (120 tris)
+const blob=new THREE.SphereGeometry(1,10,7);{const p=blob.attributes.position,v=new THREE.Vector3();
  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const n=1+.13*Math.sin(v.x*5.1+v.y*3.3)+.1*Math.sin(v.z*6.7-v.x*2.9)+.08*Math.sin(v.y*9.1+v.z*4.2);p.setXYZ(i,v.x*n,v.y*n,v.z*n)}blob.computeVertexNormals()}
 const crown=new THREE.InstancedMesh(blob,new THREE.MeshStandardMaterial({map:leafTex,roughness:1}),pts.length*2);
 const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.14,.28,1,7),new THREE.MeshStandardMaterial({color:'#5a4632',roughness:1}),pts.length);
@@ -1488,6 +1489,7 @@ R.domElement.addEventListener('touchmove',e=>{if(!walk)return;for(const t of e.c
  if(s.left)touchMove=[Math.max(-1,Math.min(1,(t.clientX-s.x)/60)),Math.max(-1,Math.min(1,(s.y-t.clientY)/60))];
  else{yaw-=(t.clientX-s.lx)*.005;pitch=Math.max(-1.45,Math.min(1.45,pitch-(t.clientY-s.ly)*.005))}s.lx=t.clientX;s.ly=t.clientY}e.preventDefault()},{passive:false});
 R.domElement.addEventListener('touchend',e=>{for(const t of e.changedTouches){if(TS[t.identifier]&&TS[t.identifier].left)touchMove=[0,0];delete TS[t.identifier]}});
+if('ontouchstart'in window)tip.textContent='drag on the right to look, left to walk';
 if('ontouchstart'in window)document.getElementById('whelp').textContent='left thumb: move · right thumb: look';
 let near=0;
 function walkStep(dt){let fz=0,fx=0;if(keys.KeyW||keys.ArrowUp)fz++;if(keys.KeyS||keys.ArrowDown)fz--;if(keys.KeyA||keys.ArrowLeft)fx--;if(keys.KeyD||keys.ArrowRight)fx++;fx+=touchMove[0];fz+=touchMove[1];
@@ -1561,6 +1563,11 @@ for(const[a,b]of GRAPH.e){const d=Math.hypot(GN[a][0]-GN[b][0],GN[a][1]-GN[b][1]
 const COMP=new Int32Array(GN.length).fill(-1);let mainComp=0;{let best=0;for(let s=0,c=0;s<GN.length;s++){if(COMP[s]>=0)continue;let n=0;const st=[s];COMP[s]=c;
  while(st.length){const u=st.pop();n++;for(const[v]of ADJ[u])if(COMP[v]<0){COMP[v]=c;st.push(v)}}if(n>best){best=n;mainComp=c}c++}}
 const nearestNode=(x,y)=>{let bi=-1,bd=1e18;for(let i=0;i<GN.length;i++){if(COMP[i]!==mainComp)continue;const d=(GN[i][0]-x)**2+(GN[i][1]-y)**2;if(d<bd){bd=d;bi=i}}return bi};
+// nearest graph node reachable in a straight line without crossing a building or wall (ignoring 4 m at each end,
+// where the point itself may sit on an outline or inside one because of GPS error); falls back to plain nearest
+function reachNode(x,y){const c=[];for(let i=0;i<GN.length;i++)if(COMP[i]===mainComp)c.push([(GN[i][0]-x)**2+(GN[i][1]-y)**2,i]);c.sort((a,b)=>a[0]-b[0]);
+ for(const[d2,i]of c.slice(0,60)){const d=Math.sqrt(d2),[nx,ny]=GN[i];let ok=true;for(let s=4;s<d-4&&ok;s+=1.5){const k=s/d;if(blocked(x+(nx-x)*k,y+(ny-y)*k))ok=false}if(ok)return i}
+ return c[0][1]}
 function dijkstra(s,t){const dist=new Float64Array(GN.length).fill(Infinity),prev=new Int32Array(GN.length).fill(-1),H=[[0,s]];dist[s]=0;
  const push=x=>{H.push(x);let i=H.length-1;while(i){const p=(i-1)>>1;if(H[p][0]<=H[i][0])break;[H[p],H[i]]=[H[i],H[p]];i=p}},
   pop=()=>{const top=H[0],last=H.pop();if(H.length){H[0]=last;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<H.length&&H[l][0]<H[m][0])m=l;if(r<H.length&&H[r][0]<H[m][0])m=r;if(m===i)break;[H[m],H[i]]=[H[i],H[m]];i=m}}return top};
@@ -1593,7 +1600,7 @@ function showRoute(pts){if(routeMesh){S.remove(routeMesh);routeMesh.geometry.dis
  if(!beacon){beacon=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,60,16,1,true),beaconM);S.add(beacon)}const t=pts[pts.length-1];beacon.position.set(t[0],30,-t[1]);beacon.visible=true}
 function startPoint(){if(GPS&&GPS.near)return[GPS.x,GPS.y];if(walk)return[C.position.x,-C.position.z];const g=GATES.find(g=>g.name==='NSUT Main Gate');return g?P(g.c):[0,0]}
 function navigate(name,quiet){const t=targetOf(name),out=document.getElementById('navout');if(!t){out.innerHTML='<span style="color:#b00">No place called “'+name+'”.</span>';return}
- const s=startPoint(),a=nearestNode(...s),b=nearestNode(...t),path=dijkstra(a,b);if(!path){out.textContent='No walking route found.';return}
+ const s=startPoint(),a=reachNode(...s),b=reachNode(...t),path=dijkstra(a,b);if(!path){out.textContent='No walking route found.';return}
  const pts=[s,...path.map(i=>GN[i]),t].filter((p,i,arr)=>!i||Math.hypot(p[0]-arr[i-1][0],p[1]-arr[i-1][1])>.5);
  let L=0;for(let i=1;i<pts.length;i++)L+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
  if(pts.length<2||L<10){out.innerHTML='<b style="color:#1a7f37">You are already at '+name+'.</b>';NAV=null;if(routeMesh)routeMesh.visible=false;if(beacon)beacon.visible=false;return}
