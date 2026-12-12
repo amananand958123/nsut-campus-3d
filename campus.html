@@ -86,6 +86,13 @@ body.ar #toggle-hud{display:none}
  #p.w #drawer{top:102px;max-height:calc(100dvh - 114px)}
  #hud,#portal-cue{max-width:calc(100vw - 120px)}
 }
+#hold-walk{display:none;position:fixed;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));z-index:5;min-height:48px;border:1px solid #ffffff80;border-radius:24px;background:#123a34ed;color:#fff;padding:0 16px;font:650 14px system-ui;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#hold-walk:active{background:#266d61}
+@media(pointer:coarse),(max-width:650px){
+ body.walking:not(.hud-hidden):not(.ar):not(.navopen) #hold-walk{display:block}
+ body.walking #hud{bottom:68px}
+ body.walking #portal-cue{bottom:101px}
+}
 </style>
 <div id=p>
  <div class=tools><button id=views aria-controls=drawer aria-expanded=false>Explore</button><button id=wb>Walk</button><button id=ob>Fly over</button></div>
@@ -122,6 +129,7 @@ body.ar #toggle-hud{display:none}
 <div id=arui><svg id=arrow viewBox="0 0 100 100"><circle cx=50 cy=50 r=46 fill="#1e88ffdd" stroke="#fff" stroke-width=4 /><path d="M50 16 L76 66 L50 54 L24 66 Z" fill="#fff"/></svg>
  <div id=arnext style="font-size:17px;font-weight:600"></div><div id=arsub style="opacity:.85;margin-top:2px"></div>
  <div><button id=arl aria-label="Turn overlay left">◀ 5°</button><button id=arx>Exit camera</button><button id=arr aria-label="Turn overlay right">5° ▶</button></div></div>
+<button type="button" id="hold-walk" aria-label="Hold to walk forward">↑ Hold to walk</button>
 <button id="toggle-hud" type="button" aria-pressed="false" aria-label="Hide controls">Hide controls</button>
 <div id="portal-cue" hidden></div>
 <aside id="interior" hidden aria-label="Indoor tour">
@@ -1542,7 +1550,7 @@ const bbox=r=>{const xs=r.map(p=>p[0]),ys=r.map(p=>p[1]);return[Math.min(...xs),
 
 THREE.ColorManagement.legacyMode=false;
 let R;
-try{R=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true,alpha:true})}
+try{R=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true,stencil:true,alpha:true})}
 catch(error){
  document.getElementById('navloc').textContent='This browser could not start WebGL. Try a browser with hardware acceleration.';
  throw error;
@@ -1747,7 +1755,22 @@ for(const f of GROUND.features){const k=f.properties.k,g=f.geometry;let m;
  else if(k==='parking')m=new THREE.Mesh(flat(g.coordinates,.045),parkM);
  else if(k==='water'){const b=extrudeRaw(g.coordinates,.5,basinM);b.material=[waterM,basinM];b.geometry.translate(0,-.15,0);continue}
  if(m){m.receiveShadow=true;S.add(m)}}
-for(const[ls,y,mat]of[[roads,.06,roadM],[paths,.08,paveM]]){const m=new THREE.Mesh(ribbons(ls,y),mat);m.receiveShadow=true;S.add(m)}
+const roadsMesh=new THREE.Mesh(ribbons(roads,.06),roadM);
+roadsMesh.receiveShadow=true;S.add(roadsMesh);
+// Draw the widest ribbon first at crossings. The stencil admits just one
+// paving fragment per pixel, so overlapping outlines cannot fight for depth.
+const pathMaterial=paveM.clone();
+pathMaterial.onBeforeCompile=paveM.onBeforeCompile;
+pathMaterial.stencilWrite=true;
+pathMaterial.stencilFunc=THREE.EqualStencilFunc;
+pathMaterial.stencilRef=0;
+pathMaterial.stencilZPass=THREE.IncrementStencilOp;
+pathMaterial.polygonOffset=true;
+pathMaterial.polygonOffsetFactor=-1;
+pathMaterial.polygonOffsetUnits=-2;
+const footpath=new THREE.Mesh(ribbons(paths.slice().sort((a,b)=>b[1]-a[1]),.081),pathMaterial);
+footpath.renderOrder=1;
+footpath.receiveShadow=true;S.add(footpath);
 
 // Soil beds under the planters, below the paving at crossings.
 const borders=paths.filter(([line])=>isPromenade(line)).map(([line])=>[line,4.72]);
@@ -2956,7 +2979,7 @@ const BLOCK=[...D.features.map(f=>[RINGS(f).map(r=>r.map(P)),f]),...CTX.features
 const blocked=(x,y)=>BLOCK.some(([b,r,f])=>x>b[0]-.4&&x<b[1]+.4&&y>b[2]-.4&&y<b[3]+.4&&!(f&&inPass(f,x,y))&&[[0,0],[.3,0],[-.3,0],[0,.3],[0,-.3]].some(([u,v])=>inPoly(x+u,y+v,r)));
 let walk=false,ghost=false,yaw=0,pitch=0;const keys={},EYE=1.65;
 const wb=document.getElementById('wb'),ob=document.getElementById('ob'),hud=document.getElementById('hud'),xh=document.getElementById('x'),tip=document.getElementById('tip');
-function setWalk(on,x,y,bearing){stopMotion();resetInterior();walk=on;mm.style.display=on?'block':'none';document.getElementById('p').classList.toggle('w',on);document.getElementById('whelp').style.display=on?'block':'none';O.enabled=!on;wb.classList.toggle('on',on);ob.classList.toggle('on',!on);xh.style.display=on?'block':'none';hud.textContent='';
+function setWalk(on,x,y,bearing){stopMotion();resetInterior();walk=on;document.body.classList.toggle('walking',on);mm.style.display=on?'block':'none';document.getElementById('p').classList.toggle('w',on);document.getElementById('whelp').style.display=on?'block':'none';O.enabled=!on;wb.classList.toggle('on',on);ob.classList.toggle('on',!on);xh.style.display=on?'block':'none';hud.textContent='';
  if(on){if(x===undefined){const t=O.target;x=t.x;y=-t.z;bearing=Math.atan2(t.x-C.position.x,-(t.z-C.position.z))*180/Math.PI}
   if(Math.hypot(x-6.78,y+104.85)<4.6){x=.45;y=-106.7}
   if(blocked(x,y)||bumpsTrunk(x,y)){outer:for(let r=2;r<120;r+=2)for(let a=0;a<6.3;a+=.4)if(!blocked(x+r*Math.cos(a),y+r*Math.sin(a))&&!bumpsTrunk(x+r*Math.cos(a),y+r*Math.sin(a))){x+=r*Math.cos(a);y+=r*Math.sin(a);break outer}}
@@ -2974,7 +2997,7 @@ function toggleHUD(hidden){
  hudToggle.setAttribute('aria-pressed',String(hidden));
  hudToggle.textContent=hidden?'Show controls':'Hide controls';
  hudToggle.setAttribute('aria-label',hudToggle.textContent);
- if(hidden){showDirections(false);toggleDrawer(false);document.getElementById('floor-dialog').close()}
+ if(hidden){stopMotion();showDirections(false);toggleDrawer(false);document.getElementById('floor-dialog').close()}
 }
 hudToggle.onclick=()=>toggleHUD(!document.body.classList.contains('hud-hidden'));
 R.domElement.addEventListener('pointerdown',()=>toggleDrawer(false));
@@ -2996,21 +3019,74 @@ ob.onclick=()=>{setWalk(false);toggleDrawer(false)};
 addEventListener('keydown',e=>{if(e.key==='Escape')toggleDrawer(false);
  if(e.target.matches('input,select,textarea')||document.getElementById('floor-dialog').open||e.repeat)return;if(e.code==='KeyH'){toggleHUD(!document.body.classList.contains('hud-hidden'));return}keys[e.code]=true;if(e.code==='KeyF')walk?setWalk(false):setWalk(true);if(e.code==='KeyN'&&walk){ghost=!ghost;hud.textContent=ghost?'walking through walls':''}});
 addEventListener('keyup',e=>keys[e.code]=false);
-R.domElement.addEventListener('click',()=>{if(walk&&!document.pointerLockElement){try{const p=R.domElement.requestPointerLock&&R.domElement.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(e){}}});
+R.domElement.addEventListener('click',e=>{if(walk&&e.pointerType!=='touch'&&!document.pointerLockElement){try{const p=R.domElement.requestPointerLock&&R.domElement.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(e){}}});
 document.addEventListener('pointerlockchange',()=>tip.style.display=walk&&!document.pointerLockElement?'block':'none');
 R.domElement.addEventListener('mousemove',e=>{if(!walk||!(document.pointerLockElement||e.buttons&1))return;
  yaw-=e.movementX*.0024;pitch=Math.max(-1.45,Math.min(1.45,pitch-e.movementY*.0024))});
-// touch: left half of the screen is a virtual stick (move), right half drags the view
-const TS={};let touchMove=[0,0];
-function stopMotion(){for(const id in TS)delete TS[id];for(const k in keys)keys[k]=false;touchMove=[0,0]}
-addEventListener('blur',stopMotion);document.addEventListener('visibilitychange',stopMotion);
-R.domElement.addEventListener('touchstart',e=>{if(!walk)return;for(const t of e.changedTouches)TS[t.identifier]={x:t.clientX,y:t.clientY,lx:t.clientX,ly:t.clientY,left:t.clientX<innerWidth/2};tip.style.display='none';e.preventDefault()},{passive:false});
-R.domElement.addEventListener('touchmove',e=>{if(!walk)return;for(const t of e.changedTouches){const s=TS[t.identifier];if(!s)continue;
- if(s.left)touchMove=[Math.max(-1,Math.min(1,(t.clientX-s.x)/60)),Math.max(-1,Math.min(1,(s.y-t.clientY)/60))];
- else{yaw-=(t.clientX-s.lx)*.005;pitch=Math.max(-1.45,Math.min(1.45,pitch-(t.clientY-s.ly)*.005))}s.lx=t.clientX;s.ly=t.clientY}e.preventDefault()},{passive:false});
-for(const type of ['touchend','touchcancel'])R.domElement.addEventListener(type,e=>{for(const t of e.changedTouches){if(TS[t.identifier]&&TS[t.identifier].left)touchMove=[0,0];delete TS[t.identifier]}});
-if('ontouchstart'in window)tip.textContent='drag on the right to look, left to walk';
-if('ontouchstart'in window)document.getElementById('whelp').textContent='Drag on the left to walk and on the right to look around.';
+// A stationary touch on the left moves forward. A drag steers the
+// joystick, and a second touch on the right can turn independently.
+const canvas=R.domElement,moveButton=document.getElementById('hold-walk');
+const gestures=new Map();
+let movementPointer=null;
+let touchMove=[0,0];
+function releaseGesture(e){
+ const gesture=gestures.get(e.pointerId);
+ if(!gesture)return;
+ gestures.delete(e.pointerId);
+ if(e.pointerId===movementPointer){
+  movementPointer=null;touchMove=[0,0];
+ }
+}
+function stopMotion(){
+ for(const [id,{element}] of gestures){
+  if(element.hasPointerCapture(id))element.releasePointerCapture(id);
+ }
+ gestures.clear();
+ movementPointer=null;touchMove=[0,0];
+ for(const k in keys)keys[k]=false;
+}
+function beginGesture(e,button=false){
+ if(!walk||AR||(!button&&e.pointerType!=='touch')||e.button!==0)return;
+ const left=button||e.clientX<innerWidth/2;
+ if(left&&movementPointer!==null)return;
+ e.preventDefault();
+ const element=e.currentTarget;
+ element.setPointerCapture(e.pointerId);
+ gestures.set(e.pointerId,{element,button,left,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,steering:false});
+ if(left){movementPointer=e.pointerId;touchMove=[0,1]}
+}
+canvas.addEventListener('pointerdown',e=>beginGesture(e));
+moveButton.addEventListener('pointerdown',e=>beginGesture(e,true));
+canvas.addEventListener('pointermove',e=>{
+ const g=gestures.get(e.pointerId);
+ if(!walk||!g||g.button)return;
+ if(g.left){
+  const x=e.clientX-g.x,y=g.y-e.clientY;
+  if(Math.hypot(x,y)>9)g.steering=true;
+  if(g.steering){
+   const scale=Math.max(36,Math.hypot(x,y));
+   touchMove=[x/scale,y/scale];
+  }
+ }else{
+  yaw-=(e.clientX-g.lastX)*.005;
+  pitch=Math.max(-1.45,Math.min(1.45,pitch-(e.clientY-g.lastY)*.005));
+ }
+ g.lastX=e.clientX;g.lastY=e.clientY;
+});
+for(const target of [canvas,moveButton]){
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])target.addEventListener(type,releaseGesture);
+ target.addEventListener('contextmenu',e=>{if(walk)e.preventDefault()});
+}
+moveButton.addEventListener('keydown',e=>{
+ if((e.key===' '||e.key==='Enter')&&walk){e.preventDefault();if(movementPointer===null)touchMove=[0,1]}
+});
+moveButton.addEventListener('keyup',e=>{
+ if(e.key===' '||e.key==='Enter'){e.preventDefault();if(movementPointer===null)touchMove=[0,0]}
+});
+moveButton.addEventListener('blur',()=>{if(movementPointer===null)touchMove=[0,0]});
+addEventListener('blur',stopMotion);
+document.addEventListener('visibilitychange',stopMotion);
+if(matchMedia('(pointer: coarse)').matches)document.getElementById('whelp').textContent='Hold the left half to walk forward. Drag left to steer or drag the right half to look.';
 let near=0;
 function walkStep(dt){let fz=0,fx=0;if(keys.KeyW||keys.ArrowUp)fz++;if(keys.KeyS||keys.ArrowDown)fz--;if(keys.KeyA||keys.ArrowLeft)fx--;if(keys.KeyD||keys.ArrowRight)fx++;fx+=touchMove[0];fz+=touchMove[1];
  const sp=(activeInterior?1.83:keys.ShiftLeft||keys.ShiftRight?6.5:2.4)*dt/Math.max(1,Math.hypot(fx,fz)),dx=(-Math.sin(yaw)*fz+Math.cos(yaw)*fx)*sp,dz=(-Math.cos(yaw)*fz-Math.sin(yaw)*fx)*sp;
@@ -3482,7 +3558,7 @@ async function startAR(){
   return;
  }
  const session={o:null,abs:false,hdg:null,off:0,nudge:0,pos:null,hid:[],ready:false,near:C.near};
- AR=session;
+ stopMotion();AR=session;
  document.exitPointerLock?.();
  document.body.classList.add('ar');arv.style.display='block';
  addEventListener('deviceorientationabsolute',oriAbs);addEventListener('deviceorientation',oriRel);
