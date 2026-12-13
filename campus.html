@@ -116,7 +116,12 @@ body.ar #toggle-hud{display:none}
 }
 #drawer .row select{border:1px solid #cad9d4;background:#f2f6f4;border-radius:8px;color:#143632;padding:6px 9px}
 #explored{font-size:13px;margin-top:8px}
+#dismount,#objective{position:fixed;z-index:4;left:12px;top:68px;background:#133e38ed;color:white;padding:9px 12px;border:0;border-radius:12px;font:600 13px system-ui}
+#objective{top:113px;pointer-events:none}
+#objective:empty,body:is(.navopen,.ar,.hud-hidden,.indoor) :is(#objective,#dismount),body:has(#drawer:not([hidden])) :is(#objective,#dismount){display:none}
+body:has(#dismount:not([hidden])) #portal-cue{display:none!important}
 </style>
+<button id="dismount" hidden>Dismount</button><div id="objective"></div>
 <div id=p>
  <div class=tools><button id=views aria-controls=drawer aria-expanded=false>Explore</button><button id=wb>Walk</button><button id=ob>Fly over</button><button type=button id=player-view aria-label="Third-person view" aria-pressed=true title="Third-person view (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="m8 6 2-3h4l2 3"/><circle cx="12" cy="12.5" r="3.2"/></svg></button></div>
  <div id=drawer hidden>
@@ -130,12 +135,22 @@ body.ar #toggle-hud{display:none}
   <div class=row><label for=sun>Time of day</label><strong id=hv></strong></div>
   <input id=sun type=range min=5 max=20 step=.05 value=10.6>
   <label><input id=anim type=checkbox> Animate daylight</label>
+  <div class="row"><label for="transport">Activity</label><select id="transport"><option value="">Walk</option><option value="bike">Bicycle</option><option value="cart">Campus cart</option><option value="sit">Nearest bench</option></select></div>
+  <div class="quick"><button id="challenge">Orientation trail</button></div>
   <div class="row"><label for="weather">Weather</label><select id="weather"><option value="clear">Clear</option><option value="rain">Monsoon</option><option value="fog">Winter fog</option></select></div>
   <div class="row"><label for="quality">Graphics</label><select id="quality"><option value="auto">Automatic</option><option value="low">Battery saver</option><option value="high">High</option></select></div>
   <label class="reduce"><input id="sound" type="checkbox"> Campus sounds</label>
   <label class="reduce"><input id="still" type="checkbox"> Reduce camera motion</label>
   <div class="quick"><button id="save-walk">Save spot</button><button hidden id="resume-walk">Return to spot</button></div>
   <div id="explored" role="status"></div>
+  <details id="pairing"><summary>Walk with a friend</summary>
+   <p>Use the same Wi-Fi. Pairing exchanges network details and your virtual position. Share codes only with your friend.</p>
+   <p>Start with an empty field to invite. Your friend pastes the invitation here and sends back their reply. Paste the reply here to finish.</p>
+   <input id="incoming" aria-label="Friend’s code" placeholder="Friend’s code" maxlength="32000">
+   <button id="connect-tour">Pair</button><button id="disconnect-tour">Disconnect</button>
+   <input id="outgoing" readonly aria-label="Your code" placeholder="Your code">
+   <p id="session-note" role="status"></p>
+  </details>
   <details><summary>Controls and map data</summary>
   <p id=whelp>Drag to look around. Walk with WASD or arrows. Hold Shift to run. Press V to switch walking cameras. Indoors use first person. Esc releases the mouse.</p>
   <p>On a standard controller use the left stick to move, right stick to look and right trigger to run.</p>
@@ -1825,11 +1840,27 @@ function createPlayerView(eye) {
       elbow.rotation.x = .12+(.15+.48*running)*stride+Math.max(0,step)*.19*stride;
     }
 
+    if(ride||seat){
+      const cycle=ride==='bike';
+      avatar.rotation.y=seat?seat[2]:yaw;
+      avatar.position.y=cycle?.083:seat?-.315:-.07;
+      avatar.translateZ(cycle?.115:seat?0:.24);
+      shadow.visible=false;
+      body.rotation.set(cycle?-.30:0,0,0);
+      for(const limb of limbs){
+        const pedal=cycle?limb.side*Math.sin(fleet.bike.wheels[0].rotation.x*.6):0;
+        limb.hip.rotation.x=cycle?.88+pedal*.27:1.44;
+        limb.knee.rotation.x=cycle?-1.43-pedal*.5:-1.49;
+        limb.ankle.rotation.x=-limb.knee.rotation.x-limb.hip.rotation.x;
+        limb.shoulder.rotation.x=seat?.33:1.12;
+        limb.elbow.rotation.x=.42;
+      }
+    }
     // Sweep the short camera boom from the player's shoulder. Retract immediately
     // when blocked, and ease back out when the obstruction clears.
     pivot.set(eye.position.x,elevation+1.47,eye.position.z);
     const tilt = THREE.MathUtils.clamp(pitch,-.78,.65);
-    const boom = innerWidth/innerHeight<.8 ? 4.1 : 3.81;
+    const boom = ride==='cart'?5:innerWidth/innerHeight<.8 ? 4.1 : 3.81;
     offset.set(.64*Math.cos(yaw)+boom*Math.sin(yaw),.73-Math.sin(tilt)*1.8,
       -.64*Math.sin(yaw)+boom*Math.cos(yaw));
     let allowed = 1;
@@ -2502,6 +2533,16 @@ function buildInterior(layout) {
     add(type==='library'?'birch':'grain',x,y+.744,z,w+.04,.066,d+.03);
     for(const sx of [-1,1])for(const sz of [-1,1])
       add('metal',x+sx*(w*.5-.064),y+.35,z+sz*(d*.5-.048),.055,.70,.055);
+    if(chairs&&x<0){
+      // Open laptop on the clear half of the study desk.
+      const u=x+.04,t=y+.777;
+      add('steel',u,t+.009,z,.34,.018,.223);
+      add('graphite',u,t+.126,z-.103,.34,.218,.014);
+      add('labBlue',u,t+.126,z-.094,.317,.194,.005);
+      for(let j=0;j<6;j++)add(j%3?'paper':'labYellow',u-.065+j%2*.027,t+.196-j*.022,z-.09,.13+j%3*.026,.006,.004);
+      for(let j=0;j<5;j++)add('rail',u,t+.02,z-.061+j*.022,.29,.004,.017);
+      add('panel',u,t+.02,z+.073,.103,.004,.054);
+    }
     if(chairs)for(const side of [-1,1]){
       const zz=z+side*(d*.5+.32);
       solids.push({x0:x-.23,x1:x+.23,z0:zz-.22,z1:zz+.22,low:y,high:y+.85});
@@ -3644,7 +3685,7 @@ const poolM=new THREE.MeshBasicMaterial({map:tex(128,128,(g,w,h)=>{const gr=g.cr
  cyp.forEach(([x,y,h],i)=>{o3.rotation.set(0,rnd()*6,0);o3.position.set(x,h/2,-y);o3.scale.set(1,h,1);o3.updateMatrix();im.setMatrixAt(i,o3.matrix)});im.castShadow=im.receiveShadow=true;S.add(im)}
 
 // ---------- benches (red sandstone, ringing the central fountain as in the Commons photo, and along footpaths) + trimmed hedges near the fountain plaza
-const hedges=[];
+const restSpots=[],hedges=[];
 {const W0=GROUND.features.find(f=>f.properties.k==='water');let fc=null,fr=0;
  if(W0){const r=W0.geometry.coordinates[0].map(P),[x0,x1,y0,y1]=bbox(r);fc=[(x0+x1)/2,(y0+y1)/2];fr=Math.sqrt(area(r)/Math.PI)}
  const benches=[];
@@ -3653,6 +3694,7 @@ const hedges=[];
   if(fc&&!isPromenade(c))along(c,3.2,(x,y,ux,uy)=>{for(const s of[1,-1]){const o=w/2+.45,X=x-uy*o*s,Y=y+ux*o*s,d=Math.hypot(X-fc[0],Y-fc[1]);if(d<80&&Math.abs(Y-.29*X+106.7)>5&&d>fr+11&&reserve(X,Y,.32)&&!inBuilding(X,Y,1)&&!lamps.some(([lx,ly])=>Math.hypot(lx-X,ly-Y)<1.2))hedges.push([X,.4,-Y,3.1,.8,.6,Math.atan2(uy,ux)])}})}
  const stone=new THREE.MeshStandardMaterial({color:'#8a4b3a',roughness:.85}),seat=[],back=[],leg=[];
  for(const[x,y,f]of benches){if(!reserve(x,y,.78))continue;const fx=Math.cos(f),fy=Math.sin(f),ry=Math.atan2(fy,fx)+Math.PI/2;   // f = facing direction (local x,north)
+  restSpots.push([x,y,Math.atan2(-fx,fy)]);
   seat.push([x,.45,-y,1.9,.1,.5,ry]);back.push([x-fx*.24,.75,-(y-fy*.24),1.9,.5,.08,ry]);
   for(const s of[-1,1])leg.push([x+fy*s*.75,.22,-(y-fx*s*.75),.12,.44,.45,ry])}
  instBoxes(seat,stone);instBoxes(back,stone);instBoxes(leg,stone);
@@ -3684,11 +3726,18 @@ WALKERS.forEach((w,i)=>{
  arms.setColorAt(2*i,col);arms.setColorAt(2*i+1,col);
 });
 legs.castShadow=torso.castShadow=heads.castShadow=arms.castShadow=true;S.add(legs,torso,heads,arms,hair);
-function moveWalkers(dt){WALKERS.forEach((w,i)=>{const l=w.l;w.d+=w.dir*w.v*dt;if(w.d<0||w.d>l.L){w.dir=-w.dir;w.d=Math.max(0,Math.min(l.L,w.d))}
+function moveWalkers(dt){WALKERS.forEach((w,i)=>{const l=w.l;
+ // Pause at path ends and yield to a player crossing ahead.
+ const dx=C.position.x-w.px,dy=-C.position.z-w.py;
+ const yieldToPlayer=walk&&!activeInterior&&dx*dx+dy*dy<(ride?10:2.6)&&dx*w.hx+dy*w.hy>0;
+ w.wait=Math.max(0,(w.wait||0)-dt);
+ w.pace=(w.pace??1)+((yieldToPlayer||w.wait?0:1)-(w.pace??1))*(1-Math.exp(-7*dt));
+ w.d+=w.dir*w.v*dt*w.pace;if(w.d<0||w.d>l.L){w.wait=.8+(i%6)*.45;w.dir=-w.dir;w.d=Math.max(0,Math.min(l.L,w.d))}
  let k=1;while(k<l.cum.length-1&&l.cum[k]<w.d)k++;const a=l.p[k-1],b=l.p[k],sl=(l.cum[k]-l.cum[k-1])||1,f=(w.d-l.cum[k-1])/sl,ux=(b[0]-a[0])/sl,uy=(b[1]-a[1])/sl,
-  x=a[0]+(b[0]-a[0])*f-uy*w.off,y=a[1]+(b[1]-a[1])*f+ux*w.off,ry=Math.atan2(ux*w.dir,uy*w.dir),bob=Math.abs(Math.sin(w.d*4.45+w.ph))*.04;
+  x=a[0]+(b[0]-a[0])*f-uy*w.off,y=a[1]+(b[1]-a[1])*f+ux*w.off,ry=Math.atan2(ux*w.dir,uy*w.dir),bob=Math.abs(Math.sin(w.d*4.45+w.ph))*.04*w.pace;
+ w.px=x;w.py=y;w.hx=ux*w.dir;w.hy=uy*w.dir;
  o3.rotation.set(0,ry,0);o3.scale.set(1,1,1);
- const stride=Math.sin(w.d*4.45+w.ph)*w.dir;
+ const stride=Math.sin(w.d*4.45+w.ph)*w.dir*w.pace;
  for(let foot=0;foot<2;foot++){
   const side=foot?1:-1,angle=stride*side*.39;
   o3.rotation.set(angle,-ry,0,'YXZ');
@@ -3696,7 +3745,7 @@ function moveWalkers(dt){WALKERS.forEach((w,i)=>{const l=w.l;w.d+=w.dir*w.v*dt;i
   o3.updateMatrix();legs.setMatrixAt(2*i+foot,o3.matrix);
   o3.scale.set(.075,.058,.146);
   const step=(.04+Math.sin(angle)*.8)*w.dir;
-  o3.position.set(x+uy*side*.087+ux*step,.136+Math.max(0,side*Math.cos(w.d*4.45+w.ph))*.115,-y+ux*side*.087-uy*step);
+  o3.position.set(x+uy*side*.087+ux*step,.136+Math.max(0,side*Math.cos(w.d*4.45+w.ph))*.115*w.pace,-y+ux*side*.087-uy*step);
   o3.updateMatrix();shoes.setMatrixAt(2*i+foot,o3.matrix);
   o3.scale.set(1,1,1);
   o3.rotation.set(-angle,-ry,0,'YXZ');
@@ -3902,7 +3951,7 @@ function togglePlayerView(){
  try{localStorage.setItem('nsut-walking-camera',thirdPerson?'third':'first')}catch(e){}
 }
 playerViewButton.onclick=togglePlayerView;
-function setWalk(on,x,y,bearing){stopMotion();resetInterior();walk=on;document.body.classList.toggle('walking',on);mm.style.display=on?'block':'none';document.getElementById('p').classList.toggle('w',on);document.getElementById('whelp').style.display=on?'block':'none';O.enabled=!on;wb.classList.toggle('on',on);ob.classList.toggle('on',!on);xh.style.display=on?'block':'none';hud.textContent='';
+function setWalk(on,x,y,bearing){onFoot();stopMotion();resetInterior();walk=on;document.body.classList.toggle('walking',on);mm.style.display=on?'block':'none';document.getElementById('p').classList.toggle('w',on);document.getElementById('whelp').style.display=on?'block':'none';O.enabled=!on;wb.classList.toggle('on',on);ob.classList.toggle('on',!on);xh.style.display=on?'block':'none';hud.textContent='';
  if(on){if(x===undefined){const t=O.target;x=t.x;y=-t.z;bearing=Math.atan2(t.x-C.position.x,-(t.z-C.position.z))*180/Math.PI}
   if(Math.hypot(x-6.78,y+104.85)<4.6){x=.45;y=-106.7}
   if(blocked(x,y)||bumpsTrunk(x,y)){outer:for(let r=2;r<120;r+=2)for(let a=0;a<6.3;a+=.4)if(!blocked(x+r*Math.cos(a),y+r*Math.sin(a))&&!bumpsTrunk(x+r*Math.cos(a),y+r*Math.sin(a))){x+=r*Math.cos(a);y+=r*Math.sin(a);break outer}}
@@ -4038,6 +4087,13 @@ function walkStep(dt){if(panelHasFocus())return;let fz=0,fx=0;if(keys.KeyW||keys
  const pad=gamepadMotion(dt);
  if(pad){fx+=pad[0];fz+=pad[1]}
  const running=pad?.[2]||touchRun||keys.ShiftLeft||keys.ShiftRight;
+ if(seat && (fx||fz))onFoot();
+ if(ride||seat){
+  if(ride)drive(dt,fz,fx,running);
+  else C.rotation.set(pitch,yaw,0,'YXZ');
+  if(++near%4===0)drawMM();
+  return;
+ }
  const speed=activeInterior?1.83:running?6.5:2.4;
  const sp=speed*dt/Math.max(1,Math.hypot(fx,fz)),dx=(-Math.sin(yaw)*fz+Math.cos(yaw)*fx)*sp,dz=(-Math.cos(yaw)*fz-Math.sin(yaw)*fx)*sp;
  const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.075));
@@ -4607,6 +4663,241 @@ R.domElement.addEventListener('pointerup',e=>{if(walk||!down||Math.hypot(e.clien
   el.append(document.createElement('br'),button);
  }});
 
+// All vehicle dimensions are in metres. Local forward is negative Z.
+function makeTransport(kind){
+  const root=new THREE.Group(),wheels=[];
+  const paints={};
+  for(const [name,color] of Object.entries({rubber:0x222528,steel:0xb9c1bf,frame:0x207570,red:0xe35235,seat:0x78513c,cream:0xf2e5ba})){
+    paints[name]=new THREE.MeshStandardMaterial({color,metalness:name==='steel'?.48:.08,roughness:.58});
+  }
+  function piece(parent,geo,key,x,y,z){
+    const m=new THREE.Mesh(geo,paints[key]);
+    m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m;
+  }
+  function block(key,x,y,z,w,h,d){
+    return piece(root,new THREE.BoxGeometry(w,h,d),key,x,y,z);
+  }
+  function bar(a,b,r=.022,key='frame'){
+    const v=new THREE.Vector3(...b).sub(new THREE.Vector3(...a));
+    const mid=new THREE.Vector3(...a).addScaledVector(v,.5);
+    const m=piece(root,new THREE.CylinderGeometry(r,r,v.length(),8),key,...mid.toArray());
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());
+  }
+  const bike=kind==='bike',radius=bike?.335:.234;
+  for(const x of bike?[0]:[-.51,.51])for(const side of [-1,1]){
+    const hub=new THREE.Group();
+    hub.position.set(x,radius,side*(bike?.54:.65));root.add(hub);wheels.push(hub);
+    if(bike){
+      for(const [r,width,key] of [[.31,.025,'rubber'],[.281,.012,'steel']]){
+        piece(hub,new THREE.TorusGeometry(r,width,7,32),key,0,0,0).rotation.y=Math.PI/2;
+      }
+      const spokes=[];
+      for(let i=0;i<20;i++)spokes.push(0,0,0,0,.28*Math.cos(i*Math.PI/10),.28*Math.sin(i*Math.PI/10));
+      const wire=new THREE.BufferGeometry();
+      wire.setAttribute('position',new THREE.Float32BufferAttribute(spokes,3));
+      hub.add(new THREE.LineSegments(wire,new THREE.LineBasicMaterial({color:0xbec7c5})));
+    }else{
+      for(const [r,w,key] of [[radius,.16,'rubber'],[.135,.167,'steel'],[.063,.18,'frame']])
+        piece(hub,new THREE.CylinderGeometry(r,r,w,20),key,0,0,0).rotation.z=Math.PI/2;
+    }
+  }
+  if(bike){
+    const rear=[0,.335,.54],fork=[0,.82,-.415],post=[0,.86,.12],crank=[0,.32,0];
+    bar(rear,post);bar(post,crank);bar(crank,rear);bar(crank,fork);bar(post,fork);
+    bar([0,.335,-.54],[0,1.09,-.36],.021,'steel');
+    bar([-.27,1.09,-.36],[.27,1.09,-.36],.017,'rubber');
+    for(const side of [-1,1]){
+      block('rubber',side*.112,.314,0,.11,.028,.093);
+      bar(crank,[side*.112,.32,0],.015,'steel');
+    }
+    block('seat',0,.874,.12,.16,.065,.235);
+  }else{
+    block('rubber',0,.286,0,1.1,.125,1.88);
+    block('frame',0,.51,-.72,1.19,.38,.51);
+    block('frame',0,.48,.50,1.18,.35,.76);
+    block('seat',0,.69,.26,1.07,.118,.52);
+    block('seat',0,.91,.50,1.07,.51,.12);
+    block('cream',0,1.87,0,1.28,.079,1.88);
+    for(const side of [-1,1]){
+      for(const z of [-.76,.74])bar([side*.55,.55,z],[side*.55,1.84,z],.023,'rubber');
+      block('cream',side*.42,.54,-.984,.21,.103,.035);
+      block('red',side*.42,.5,.896,.20,.1,.036);
+    }
+    bar([0,.64,-.67],[0,1,-.34],.025,'rubber');
+    piece(root,new THREE.TorusGeometry(.159,.018,6,24),'rubber',0,1,-.34).rotation.x=-.65;
+  }
+  root.visible=false;S.add(root);
+  return {root,wheels,radius};
+}
+const fleet={bike:makeTransport('bike'),cart:makeTransport('cart')};
+const transport=document.getElementById('transport');
+const dismount=document.getElementById('dismount');
+let ride='',velocity=0,seat=null;
+function onFoot(){
+  ride='';seat=null;velocity=0;transport.value='';dismount.hidden=true;
+  for(const model of Object.values(fleet))model.root.visible=false;
+}
+dismount.onclick=onFoot;
+transport.onchange=()=>{
+  const next=transport.value;
+  onFoot();
+  if(!next)return;
+  if(!walk||activeInterior||AR||footHeight>.16){
+    progressLabel.textContent='Choose an outdoor walking spot first.';return;
+  }
+  if(next==='sit'){
+    seat=restSpots.filter(([x,y])=>!blocked(x,y)&&!bumpsTrunk(x,y))
+      .sort(([x,y],[u,v])=>Math.hypot(x-C.position.x,y+C.position.z)-Math.hypot(u-C.position.x,v+C.position.z))[0];
+    if(!seat)return;
+    C.position.set(seat[0],1.21,-seat[1]);yaw=seat[2];pitch=0;
+  }else ride=next;
+  transport.value=next;dismount.hidden=false;
+  dismount.textContent=seat?'Stand up':'Dismount';
+  toggleDrawer(false);transport.blur();
+};
+function drive(dt,forward,steer,fast){
+  const cart=ride==='cart',model=fleet[ride];
+  const target=THREE.MathUtils.clamp(forward,-.36,1)*(cart?9:6)*(fast?1.32:1);
+  velocity=THREE.MathUtils.damp(velocity,target,forward?3.2:7,dt);
+  yaw-=steer*dt*(cart?1.6:2.1);
+  const distance=velocity*dt,n=Math.max(1,Math.ceil(Math.abs(distance)/.09));
+  const sin=Math.sin(yaw),cos=Math.cos(yaw);
+  for(let i=0;i<n;i++){
+    const x=C.position.x-sin*distance/n,y=-C.position.z+cos*distance/n;
+    let hit=false;
+    for(const side of [-1,0,1]){
+      const reach=Math.sign(distance)*(cart?.94:.81),offset=side*(cart?.53:.16);
+      const u=x-sin*reach+cos*offset,v=y+cos*reach+sin*offset;
+      if(blocked(u,v)||bumpsTrunk(u,v)||Math.hypot(u-6.78,v+104.85)<4.65||
+         fixtures.some(([a,b,r])=>Math.hypot(a-u,b-v)<r+.10)){hit=true;break}
+    }
+    if(hit){velocity=0;break}
+    C.position.set(x,cart?1.47:1.62,-y);
+    for(const wheel of model.wheels)wheel.rotation.x-=distance/n/model.radius;
+  }
+  model.root.position.set(C.position.x,.081,C.position.z);
+  model.root.rotation.y=yaw;
+  C.rotation.set(pitch,yaw,0,'YXZ');
+}
+const missions=[
+  ['Fountain',6.78,-104.85,10],
+  ...[5260165,352511730,952148762,952148763].map(id=>{
+    const l=indoorLayouts.get(id);
+    return [l.name,...l.world(0,-5),12];
+  })
+];
+let stopIndex=-1;
+const challenge=document.getElementById('challenge'),objective=document.getElementById('objective');
+challenge.onclick=()=>{
+  if(!walk&&!AR)homeView();
+  stopIndex=stopIndex<0?0:-1;
+  challenge.textContent=stopIndex<0?'Orientation trail':'End trail';
+  objective.textContent='';toggleDrawer(false);
+};
+function activities(dt,view){
+  if(ride)fleet[ride].root.visible=view!==C&&walk&&!AR;
+  if(stopIndex<0||AR||!walk)return;
+  const [name,x,y,r]=missions[stopIndex],dx=x-C.position.x,dy=y+C.position.z;
+  const distance=Math.hypot(dx,dy);
+  if(distance<r){
+    if(++stopIndex===missions.length){
+      stopIndex=-1;challenge.textContent='Orientation trail';
+      objective.textContent='Orientation complete · 5 stops';
+      setTimeout(()=>{if(stopIndex<0)objective.textContent=''},5000);
+    }
+    return;
+  }
+  const angle=Math.atan2(dx,dy)+yaw;
+  const arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8];
+  const message=(stopIndex+1)+'/5 · '+name+' '+arrow+' '+Math.round(distance)+' m';
+  if(objective.textContent!==message)objective.textContent=message;
+}
+
+// A voluntary peer session. Exchange offers by hand without a hosted signalling service.
+const sessionNote=document.getElementById('session-note');
+const outgoing=document.getElementById('outgoing');
+const incoming=document.getElementById('incoming');
+let peer=null,channel=null,sendClock=0;
+const companion=new THREE.Group();
+companion.visible=false;S.add(companion);
+for(const [x,y,z,w,h,d,color] of [
+  [0,1.21,0,.235,.35,.155,0x276eb6],[0,1.64,0,.11,.135,.11,0x9d6746],
+  [0,1.708,.013,.114,.09,.114,0x282221],[0,1.215,.139,.168,.222,.103,0x313c43],
+  ...[-1,1].flatMap(s=>[[s*.092,.534,0,.082,.459,.086,0x303645],
+    [s*.226,1.15,0,.061,.298,.072,0x276eb6],[s*.092,.132,-.049,.077,.057,.138,0x262421]])
+]){
+  const part=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshStandardMaterial({color}));
+  part.scale.set(w,h,d);part.position.set(x,y,z);part.castShadow=true;companion.add(part);
+}
+const destination=new THREE.Vector3();
+let lastPacket=-Infinity;
+function disconnectTour(){
+  const old=peer;peer=null;channel=null;
+  old?.close();companion.visible=false;lastPacket=-Infinity;
+  incoming.value='';outgoing.value='';sessionNote.textContent='Disconnected';
+}
+function attachTour(link){
+  channel=link;
+  link.onopen=()=>{
+    if(channel!==link)return;
+    sessionNote.textContent='Connected · walking together';
+    incoming.value='';outgoing.value='';
+  };
+  link.onclose=()=>{if(channel===link)disconnectTour()};
+  link.onmessage=event=>{
+    if(channel!==link||typeof event.data!=='string'||event.data.length>180)return;
+    let pose;
+    try{pose=JSON.parse(event.data)}catch{return}
+    if(!Array.isArray(pose)||pose.length!==4||!pose.every(Number.isFinite))return;
+    const [x,y,z,angle]=pose;
+    if(!inCampus(x,-z)||y<0||y>30)return;
+    destination.set(x,y,z);companion.rotation.y=angle;
+    if(!companion.visible)companion.position.copy(destination);
+    lastPacket=performance.now();
+  };
+}
+async function connectTour(){
+  const code=incoming.value.trim();
+  try{
+    if(code.length>32000)throw Error();
+    const remote=code?JSON.parse(code):null;
+    if(remote?.type==='answer'&&peer?.signalingState==='have-local-offer'){
+      await peer.setRemoteDescription(remote);
+      sessionNote.textContent='Connecting…';return;
+    }
+    if(code&&remote?.type!=='offer')throw Error();
+    disconnectTour();
+    const connection=new RTCPeerConnection({iceServers:[]});
+    peer=connection;
+    connection.onconnectionstatechange=()=>{
+      if(peer===connection&&connection.connectionState==='failed')sessionNote.textContent='Connection failed. Try the same Wi-Fi.';
+    };
+    if(remote){
+      connection.ondatachannel=e=>{if(peer===connection)attachTour(e.channel)};
+      await connection.setRemoteDescription(remote);
+    }else attachTour(connection.createDataChannel('walk',{ordered:false,maxRetransmits:0}));
+    await connection.setLocalDescription();
+    if(connection.iceGatheringState!=='complete')await new Promise(resolve=>{
+      connection.onicegatheringstatechange=()=>{if(connection.iceGatheringState==='complete')resolve()};
+      setTimeout(resolve,4500);
+    });
+    if(connection!==peer)return;
+    outgoing.value=JSON.stringify(connection.localDescription);
+    sessionNote.textContent=remote?'Send the reply code back to your friend.':'Send this invitation to your friend.';
+  }catch{sessionNote.textContent='Unable to pair. Check the code and browser support.'}
+}
+document.getElementById('connect-tour').onclick=connectTour;
+document.getElementById('disconnect-tour').onclick=disconnectTour;
+outgoing.onclick=()=>outgoing.select();
+function syncTour(dt){
+  companion.visible=performance.now()-lastPacket<1800&&!AR;
+  if(companion.visible)companion.position.lerp(destination,1-Math.exp(-12*dt));
+  sendClock+=dt;
+  if(sendClock<.09||channel?.readyState!=='open'||!walk||AR||followGPS||channel.bufferedAmount>2048)return;
+  sendClock=0;
+  channel.send(JSON.stringify([C.position.x,footHeight,C.position.z,yaw]));
+}
+
 // Start the visual study at the promenade. The normal navigation controls stay available.
 if(!simulation){
  showDirections(false);
@@ -4751,7 +5042,7 @@ function updateAudio(){
   wind.gain.setTargetAtTime(!walk||AR?0:weather.value==='rain'?(outside?.135:.028):outside?.008:0,now,.18);
   const delta=lastFoot.distanceTo(C.position);
   lastFoot.copy(C.position);
-  if(!walk||AR||delta>.5)return;
+  if(!walk||AR||ride||seat||delta>.5)return;
   travelled+=delta;
   if(travelled<.79)return;
   travelled=0;
@@ -4793,6 +5084,7 @@ const anim=document.getElementById('anim');let last=performance.now(),dayTime=+s
   visits.add(activeInterior.id);saveTour();
  }
  updateRain(dt);updateAudio();
- const view=renderPlayerCamera(dt,walk&&thirdPerson&&!activeInterior&&!AR,yaw,pitch,footHeight,motionSetting.checked);
+ const view=renderPlayerCamera(dt,walk&&(thirdPerson||ride||seat)&&!activeInterior&&!AR,yaw,pitch,footHeight,motionSetting.checked);
+ activities(dt,view);syncTour(dt);
  sky.position.copy(view.position);R.render(S,view)})();
 </script>
