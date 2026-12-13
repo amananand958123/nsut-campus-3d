@@ -118,6 +118,7 @@ body.ar #toggle-hud{display:none}
 #explored{font-size:13px;margin-top:8px}
 #dismount,#objective{position:fixed;z-index:4;left:12px;top:68px;background:#133e38ed;color:white;padding:9px 12px;border:0;border-radius:12px;font:600 13px system-ui}
 #objective{top:113px;pointer-events:none}
+body:has(#drawer:not([hidden])) #hold-walk{display:none!important}
 #objective:empty,body:is(.navopen,.ar,.hud-hidden,.indoor) :is(#objective,#dismount),body:has(#drawer:not([hidden])) :is(#objective,#dismount){display:none}
 body:has(#dismount:not([hidden])) #portal-cue{display:none!important}
 </style>
@@ -1858,11 +1859,12 @@ function createPlayerView(eye) {
     }
     // Sweep the short camera boom from the player's shoulder. Retract immediately
     // when blocked, and ease back out when the obstruction clears.
-    pivot.set(eye.position.x,elevation+1.47,eye.position.z);
+    pivot.set(eye.position.x,elevation+(ride==='cart'?1.83:seat?1.15:1.47),eye.position.z);
     const tilt = THREE.MathUtils.clamp(pitch,-.78,.65);
     const boom = ride==='cart'?5:innerWidth/innerHeight<.8 ? 4.1 : 3.81;
-    offset.set(.64*Math.cos(yaw)+boom*Math.sin(yaw),.73-Math.sin(tilt)*1.8,
-      -.64*Math.sin(yaw)+boom*Math.cos(yaw));
+    const shoulder=ride||seat?0:innerWidth/innerHeight<.8?.24:.64;
+    offset.set(shoulder*Math.cos(yaw)+boom*Math.sin(yaw),.73-Math.sin(tilt)*1.8,
+      -shoulder*Math.sin(yaw)+boom*Math.cos(yaw));
     let allowed = 1;
     for(let f=.12;f<=1.001;f+=.088){
       sample.copy(pivot).addScaledVector(offset,f);
@@ -3075,7 +3077,7 @@ function walkPosition(x,y,allowGhost=false) {
       ? Math.abs(u)<libraryApproach.outer+.5 && v<.55 && v>libraryApproach.bottom-.55
       : Math.abs(u)<2 && v<.36 && v>-1.5;
   });
-  const outdoors=()=>allowGhost||(!blocked(x,y)&&Math.hypot(x-6.78,y+104.85)>4.6&&!bumpsTrunk(x,y));
+  const outdoors=()=>allowGhost||openGround(x,y);
   if(!nearby) {
     if(!outdoors())return false;
     footHeight=0;return true;
@@ -3641,7 +3643,7 @@ const lanes=roads.concat(paths).flatMap(([c,w])=>{
  const p=c.map(P);
  return p.slice(1).map((b,i)=>[p[i],b,w/2]);
 });
-const fixtures=[];
+const fixtures=[],obstacles=[];
 function nearLane(x,y,r){
  return lanes.some(([a,b,half])=>{
   const buffer=half+r;
@@ -3670,8 +3672,8 @@ const lamps=[],cyp=[];
 function along(c,sp,fn){const p=c.map(P);let d=0,next=sp/2;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(!L)continue;
  const ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;while(next<=d+L){const t=next-d;fn(a[0]+ux*t,a[1]+uy*t,ux,uy);next+=sp}d+=L}}
 for(const[c,w]of roads.concat(paths)){let side=1;const isPath=w<5;
- along(c,isPath?25:34,(x,y,ux,uy)=>{const o=w/2+(isPromenade(c)?1.52:.6),X=x-uy*o*side,Y=y+ux*o*side;side=-side;if(inCampus(X,Y)&&!inBuilding(X,Y,.8)&&Math.hypot(X+64,Y+125)>10&&reserve(X,Y,.26))lamps.push([X,Y])});
- if(isPath&&!isPromenade(c))along(c,9,(x,y,ux,uy)=>{for(const s of[1,-1]){const o=w/2+1.5,X=x-uy*o*s,Y=y+ux*o*s;if(rnd()<.45&&inCampus(X,Y)&&!inBuilding(X,Y,1.5)&&reserve(X,Y,.56))cyp.push([X,Y,2.4+rnd()*1.4])}})}
+ along(c,isPath?25:34,(x,y,ux,uy)=>{const o=w/2+(isPromenade(c)?1.52:.6),X=x-uy*o*side,Y=y+ux*o*side;side=-side;if(inCampus(X,Y)&&!inBuilding(X,Y,.8)&&Math.hypot(X+64,Y+125)>10&&reserve(X,Y,.26)){lamps.push([X,Y]);obstacles.push([X,Y,.11])}});
+ if(isPath&&!isPromenade(c))along(c,9,(x,y,ux,uy)=>{for(const s of[1,-1]){const o=w/2+1.5,X=x-uy*o*s,Y=y+ux*o*s;if(rnd()<.45&&inCampus(X,Y)&&!inBuilding(X,Y,1.5)&&reserve(X,Y,.56)){obstacles.push([X,Y,.3]);cyp.push([X,Y,2.4+rnd()*1.4])}}})}
 const lampM=new THREE.MeshStandardMaterial({color:'#1e3a2b',roughness:.5,metalness:.4}),headM=new THREE.MeshStandardMaterial({color:'#f2ead2',emissive:'#ffd98f',emissiveIntensity:0,roughness:.3});
 {const post=new THREE.InstancedMesh(new THREE.CylinderGeometry(.06,.1,4.2,8),lampM,lamps.length),head=new THREE.InstancedMesh(new THREE.CylinderGeometry(.22,.14,.55,8),headM,lamps.length),cap=new THREE.InstancedMesh(new THREE.ConeGeometry(.3,.25,8),lampM,lamps.length);
  lamps.forEach(([x,y],i)=>{o3.rotation.set(0,0,0);o3.scale.set(1,1,1);o3.position.set(x,2.1,-y);o3.updateMatrix();post.setMatrixAt(i,o3.matrix);
@@ -3691,9 +3693,10 @@ const restSpots=[],hedges=[];
  const benches=[];
 
  for(const[c,w]of paths){along(c,45,(x,y,ux,uy)=>{const o=w/2+(isPromenade(c)?1.95:.9),X=x-uy*o,Y=y+ux*o;if(rnd()<.5&&inCampus(X,Y)&&!inBuilding(X,Y,1))benches.push([X,Y,Math.atan2(-ux,uy)])});
-  if(fc&&!isPromenade(c))along(c,3.2,(x,y,ux,uy)=>{for(const s of[1,-1]){const o=w/2+.45,X=x-uy*o*s,Y=y+ux*o*s,d=Math.hypot(X-fc[0],Y-fc[1]);if(d<80&&Math.abs(Y-.29*X+106.7)>5&&d>fr+11&&reserve(X,Y,.32)&&!inBuilding(X,Y,1)&&!lamps.some(([lx,ly])=>Math.hypot(lx-X,ly-Y)<1.2))hedges.push([X,.4,-Y,3.1,.8,.6,Math.atan2(uy,ux)])}})}
+  if(fc&&!isPromenade(c))along(c,3.2,(x,y,ux,uy)=>{for(const s of[1,-1]){const o=w/2+.45,X=x-uy*o*s,Y=y+ux*o*s,d=Math.hypot(X-fc[0],Y-fc[1]);if(d<80&&Math.abs(Y-.29*X+106.7)>5&&d>fr+11&&reserve(X,Y,.32)&&!inBuilding(X,Y,1)&&!lamps.some(([lx,ly])=>Math.hypot(lx-X,ly-Y)<1.2))obstacles.push([X,Y,.30,ux*1.25,uy*1.25]),hedges.push([X,.4,-Y,3.1,.8,.6,Math.atan2(uy,ux)])}})}
  const stone=new THREE.MeshStandardMaterial({color:'#8a4b3a',roughness:.85}),seat=[],back=[],leg=[];
  for(const[x,y,f]of benches){if(!reserve(x,y,.78))continue;const fx=Math.cos(f),fy=Math.sin(f),ry=Math.atan2(fy,fx)+Math.PI/2;   // f = facing direction (local x,north)
+  obstacles.push([x,y,.28,fy*.72,-fx*.72]);
   restSpots.push([x,y,Math.atan2(-fx,fy)]);
   seat.push([x,.45,-y,1.9,.1,.5,ry]);back.push([x-fx*.24,.75,-(y-fy*.24),1.9,.5,.08,ry]);
   for(const s of[-1,1])leg.push([x+fy*s*.75,.22,-(y-fx*s*.75),.12,.44,.45,ry])}
@@ -3726,6 +3729,23 @@ WALKERS.forEach((w,i)=>{
  arms.setColorAt(2*i,col);arms.setColorAt(2*i+1,col);
 });
 legs.castShadow=torso.castShadow=heads.castShadow=arms.castShadow=true;S.add(legs,torso,heads,arms,hair);
+// Suppress only instances directly between the camera and player.
+const occludedWalker=new THREE.Matrix4().makeScale(0,0,0);
+function clearSightline(view){
+ if(!walk||AR||activeInterior)return;
+ const a=[view.position.x,-view.position.z],b=[C.position.x,-C.position.z];
+ WALKERS.forEach((w,i)=>{
+   if(Math.abs(w.px-b[0])>7||Math.abs(w.py-b[1])>7)return;
+   const clearance=ride==='cart'?1.08:ride?.75:.57;
+   if(distanceToSection([w.px,w.py],a,b)>clearance&&
+      Math.hypot(w.px-a[0],w.py-a[1])>1.18&&
+      !(ride&&Math.hypot(w.px-b[0],w.py-b[1])<1.42))return;
+   for(const m of [bags,torso,heads,hair])m.setMatrixAt(i,occludedWalker);
+   for(const m of [shoes,legs,arms]){
+     m.setMatrixAt(i*2,occludedWalker);m.setMatrixAt(i*2+1,occludedWalker);
+   }
+ });
+}
 function moveWalkers(dt){WALKERS.forEach((w,i)=>{const l=w.l;
  // Pause at path ends and yield to a player crossing ahead.
  const dx=C.position.x-w.px,dy=-C.position.z-w.py;
@@ -3770,7 +3790,7 @@ function moveWalkers(dt){WALKERS.forEach((w,i)=>{const l=w.l;
  const CARC=['#e8e8e8','#c0c0c4','#2b2b2e','#9e1c1c','#1d3d6b','#6f6f73','#f4f4f0','#8c7b5d'];
  const body=new THREE.InstancedMesh(new THREE.BoxGeometry(1.75,.75,4.2),new THREE.MeshStandardMaterial({roughness:.35,metalness:.5}),cars.length),
   cab=new THREE.InstancedMesh(new THREE.BoxGeometry(1.55,.6,2.2),new THREE.MeshStandardMaterial({color:'#1c2328',roughness:.15,metalness:.6}),cars.length);
- cars.forEach(([x,y,a],i)=>{o3.rotation.set(0,a,0);o3.scale.set(1,1,1);o3.position.set(x,.6,-y);o3.updateMatrix();body.setMatrixAt(i,o3.matrix);
+ cars.forEach(([x,y,a],i)=>{obstacles.push([x,y,.89,1.26*Math.sin(a),-1.26*Math.cos(a)]);o3.rotation.set(0,a,0);o3.scale.set(1,1,1);o3.position.set(x,.6,-y);o3.updateMatrix();body.setMatrixAt(i,o3.matrix);
   o3.position.set(x,1.25,-y);o3.updateMatrix();cab.setMatrixAt(i,o3.matrix);body.setColorAt(i,col.set(CARC[(rnd()*CARC.length)|0]))});
  body.castShadow=cab.castShadow=true;S.add(body,cab);window.nCars=cars.length}
 
@@ -3843,6 +3863,7 @@ trunk.receiveShadow=crown.receiveShadow=true;crown.castShadow=trunk.castShadow=!
     })))continue;
     if(!reserve(px,py,.29))continue;
     const tall=rnd()>.62;
+    obstacles.push([px,py,.28]);
     plant(px,py,tall?1.5+rnd()*.8:.36+rnd()*.4,tall?1.06:.72);
    }
   });
@@ -3954,14 +3975,14 @@ playerViewButton.onclick=togglePlayerView;
 function setWalk(on,x,y,bearing){onFoot();stopMotion();resetInterior();walk=on;document.body.classList.toggle('walking',on);mm.style.display=on?'block':'none';document.getElementById('p').classList.toggle('w',on);document.getElementById('whelp').style.display=on?'block':'none';O.enabled=!on;wb.classList.toggle('on',on);ob.classList.toggle('on',!on);xh.style.display=on?'block':'none';hud.textContent='';
  if(on){if(x===undefined){const t=O.target;x=t.x;y=-t.z;bearing=Math.atan2(t.x-C.position.x,-(t.z-C.position.z))*180/Math.PI}
   if(Math.hypot(x-6.78,y+104.85)<4.6){x=.45;y=-106.7}
-  if(blocked(x,y)||bumpsTrunk(x,y)){outer:for(let r=2;r<120;r+=2)for(let a=0;a<6.3;a+=.4)if(!blocked(x+r*Math.cos(a),y+r*Math.sin(a))&&!bumpsTrunk(x+r*Math.cos(a),y+r*Math.sin(a))){x+=r*Math.cos(a);y+=r*Math.sin(a);break outer}}
+  if(!openGround(x,y)){outer:for(let r=.5;r<120;r+=r<4?.5:2)for(let a=0;a<6.3;a+=.4)if(openGround(x+r*Math.cos(a),y+r*Math.sin(a))){x+=r*Math.cos(a);y+=r*Math.sin(a);break outer}}
   C.position.set(x,EYE,-y);yaw=-bearing*Math.PI/180;pitch=0;C.near=.1;setShadowBox(58);tip.style.display='block'}
  else{if(document.pointerLockElement)document.exitPointerLock();const p=C.position.clone();C.fov=50;C.near=.5;O.target.set(p.x,0,p.z);C.position.set(p.x-120,110,p.z+120);setShadowBox(800);tip.style.display='none'}
  C.updateProjectionMatrix()}
 // default spawn: on the paved path between the Admin block and the Library, looking ENE (Wikimedia photo viewpoint)
 const SPAWN=[-64,-125.32];
 const drawer=document.getElementById('drawer'),views=document.getElementById('views');
-function toggleDrawer(on){if(on)stopMotion();drawer.hidden=!on;views.setAttribute('aria-expanded',String(on))}
+function toggleDrawer(on){if(on)stopMotion();drawer.hidden=!on;if(on)drawer.scrollTop=0;views.setAttribute('aria-expanded',String(on))}
 views.onclick=()=>toggleDrawer(drawer.hidden);
 const hudToggle=document.getElementById('toggle-hud');
 function toggleHUD(hidden){
@@ -3972,14 +3993,23 @@ function toggleHUD(hidden){
  if(hidden){stopMotion();showDirections(false);toggleDrawer(false);document.getElementById('floor-dialog').close()}
 }
 hudToggle.onclick=()=>toggleHUD(!document.body.classList.contains('hud-hidden'));
-R.domElement.addEventListener('pointerdown',()=>toggleDrawer(false));
+
 function jump(action){
  cue.textContent='';
  if(NAV){clearRoute();document.getElementById('navout').textContent='';navto.value=''}
  originMenu.value='@view';followGPS=false;pauseGPS();describeStart();
  action();toggleDrawer(false);
 }
-function homeView(){setWalk(true,...SPAWN,73.9);pitch=-.047}
+function homeView(){
+ const angle=-73.9*Math.PI/180;
+ for(let i=0;i<=32;i++){
+   const x=SPAWN[0]+i*.5,y=SPAWN[1]+i*.5*.289;
+   if([0,1,2,3,4].every(d=>fitsRide('cart',x-d*Math.sin(angle),y+d*Math.cos(angle),angle))){
+     setWalk(true,x,y,73.9);pitch=-.047;return;
+   }
+ }
+ setWalk(true,...SPAWN,73.9);pitch=-.047;
+}
 document.getElementById('promenade').onclick=()=>jump(homeView);
 document.getElementById('plaza').onclick=()=>jump(()=>setWalk(true,-4.75,-108.2,73.9));
 document.getElementById('library').onclick=()=>jumpToEntrance(5260165);
@@ -4001,7 +4031,8 @@ addEventListener('keydown',e=>{
  if(e.key==='Escape')toggleDrawer(false);
  const target=e.target;
  if(panelHasFocus()||target.closest('input,select,textarea,[contenteditable=true]')||e.repeat)return;
- if(e.code.startsWith('Arrow')&&target.closest('button,a,summary'))return;
+ if(!drawer.hidden)return;
+ if(e.code.startsWith('Arrow'))e.preventDefault();
  if(e.code==='KeyH'){toggleHUD(!document.body.classList.contains('hud-hidden'));return}
  if(e.code==='KeyV'&&walk&&!activeInterior){togglePlayerView();return}
  keys[e.code]=true;
@@ -4009,9 +4040,9 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyN'&&walk){ghost=!ghost;hud.textContent=ghost?'walking through walls':''}
 });
 addEventListener('keyup',e=>keys[e.code]=false);
-R.domElement.addEventListener('click',e=>{if(walk&&e.pointerType!=='touch'&&!document.pointerLockElement){try{const p=R.domElement.requestPointerLock&&R.domElement.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(e){}}});
+R.domElement.addEventListener('click',e=>{if(walk&&e.pointerType!=='touch'&&!panelHasFocus()&&!document.pointerLockElement){try{const p=R.domElement.requestPointerLock&&R.domElement.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(e){}}});
 document.addEventListener('pointerlockchange',()=>tip.style.display=walk&&!document.pointerLockElement?'block':'none');
-R.domElement.addEventListener('mousemove',e=>{if(!walk||!(document.pointerLockElement||e.buttons&1))return;
+R.domElement.addEventListener('mousemove',e=>{if(!walk||panelHasFocus()||!drawer.hidden||!(document.pointerLockElement||e.buttons&1))return;
  yaw-=e.movementX*.0024;pitch=Math.max(-1.45,Math.min(1.45,pitch-e.movementY*.0024))});
 // A stationary touch on the left moves forward. A drag steers the
 // joystick, and a second touch on the right can turn independently.
@@ -4028,6 +4059,7 @@ function releaseGesture(e){
  }
 }
 function stopMotion(){
+ velocity=0;
  for(const [id,{element}] of gestures){
   if(element.hasPointerCapture(id))element.releasePointerCapture(id);
  }
@@ -4036,6 +4068,7 @@ function stopMotion(){
  for(const k in keys)keys[k]=false;
 }
 function beginGesture(e,button=false){
+ if(!drawer.hidden){toggleDrawer(false);if(walk)return}
  if(!walk||AR||panelHasFocus()||(!button&&e.pointerType!=='touch')||e.button!==0)return;
  const left=button||e.clientX<innerWidth/2;
  if(left&&movementPointer!==null)return;
@@ -4083,16 +4116,16 @@ addEventListener('blur',stopMotion);
 document.addEventListener('visibilitychange',stopMotion);
 if(matchMedia('(pointer: coarse)').matches)document.getElementById('whelp').textContent='Hold the left half to walk forward. Slide up to run. Drag on the right half to look. Use the camera button to switch views outdoors.';
 let near=0;
-function walkStep(dt){if(panelHasFocus())return;let fz=0,fx=0;if(keys.KeyW||keys.ArrowUp)fz++;if(keys.KeyS||keys.ArrowDown)fz--;if(keys.KeyA||keys.ArrowLeft)fx--;if(keys.KeyD||keys.ArrowRight)fx++;fx+=touchMove[0];fz+=touchMove[1];
+function walkStep(dt){if(panelHasFocus()||!drawer.hidden)return;let fz=0,fx=0;if(keys.KeyW||keys.ArrowUp)fz++;if(keys.KeyS||keys.ArrowDown)fz--;if(keys.KeyA||keys.ArrowLeft)fx--;if(keys.KeyD||keys.ArrowRight)fx++;fx+=touchMove[0];fz+=touchMove[1];
  const pad=gamepadMotion(dt);
  if(pad){fx+=pad[0];fz+=pad[1]}
  const running=pad?.[2]||touchRun||keys.ShiftLeft||keys.ShiftRight;
- if(seat && (fx||fz))onFoot();
+ if(seat && (fx||fz)){onFoot(true);return}
  if(ride||seat){
   if(ride)drive(dt,fz,fx,running);
   else C.rotation.set(pitch,yaw,0,'YXZ');
-  if(++near%4===0)drawMM();
-  return;
+  if(near%4===0)drawMM();
+  updateNearby();return;
  }
  const speed=activeInterior?1.83:running?6.5:2.4;
  const sp=speed*dt/Math.max(1,Math.hypot(fx,fz)),dx=(-Math.sin(yaw)*fz+Math.cos(yaw)*fx)*sp,dz=(-Math.cos(yaw)*fz-Math.sin(yaw)*fx)*sp;
@@ -4110,6 +4143,9 @@ function walkStep(dt){if(panelHasFocus())return;let fz=0,fx=0;if(keys.KeyW||keys
  C.position.y=activeInterior?.theatre&&!motionSetting.checked?THREE.MathUtils.lerp(C.position.y,eyeY,1-Math.exp(-22*dt)):
   eyeY+(moved&&!motionSetting.checked&&(!thirdPerson||activeInterior)?Math.sin(performance.now()/160)*.022:0);
  C.rotation.set(pitch,yaw,0,'YXZ');
+ updateNearby();
+}
+function updateNearby(){
  if(++near%20===0){const x=C.position.x,y=-C.position.z;let best=null,bd=45;
   for(const[f]of campus){const n=(M[f.id]&&M[f.id].name)||f.properties.name;if(!n)continue;for(const p of RINGS(f)[0]){const q=P(p),d=Math.hypot(q[0]-x,q[1]-y);if(d<bd){bd=d;best=n}}}
   if(!ghost&&!activeInterior)hud.textContent=best?'Near '+best:''}}
@@ -4733,48 +4769,105 @@ const fleet={bike:makeTransport('bike'),cart:makeTransport('cart')};
 const transport=document.getElementById('transport');
 const dismount=document.getElementById('dismount');
 let ride='',velocity=0,seat=null;
-function onFoot(){
+// Bucket actual objects once, after scenery placement. A reservation alone
+// isn't a collider (e.g. an unbuilt hedge).
+const propCells=new Map();
+for(const prop of obstacles){
+  const [x,y,r]=prop,reach=r+1.6;
+  for(let i=Math.floor((x-reach)/5);i<=Math.floor((x+reach)/5);i++)
+    for(let j=Math.floor((y-reach)/5);j<=Math.floor((y+reach)/5);j++){
+      const key=i+','+j;
+      if(!propCells.has(key))propCells.set(key,[]);
+      propCells.get(key).push(prop);
+    }
+}
+function hitsProp(x,y,pad=.21){
+  return propCells.get(bucket(x,y))?.some(([a,b,r,dx=0,dy=0])=>
+    distanceToSection([x,y],[a-dx,b-dy],[a+dx,b+dy])<r+pad);
+}
+function openGround(x,y){
+  return !blocked(x,y)&&!bumpsTrunk(x,y)&&!hitsProp(x,y)&&Math.hypot(x-6.78,y+104.85)>4.65;
+}
+function fitsRide(kind,x,y,angle){
+  const cart=kind==='cart',sin=Math.sin(angle),cos=Math.cos(angle);
+  const width=cart?.61:.22,length=cart?.98:.86;
+  for(const [a,b,r,dx=0,dy=0] of propCells.get(bucket(x,y))||[]){
+    // Distance between the vehicle rectangle and the prop's axis.
+    for(const t of dx||dy?[-1,-.75,-.5,-.25,0,.25,.5,.75,1]:[0]){
+      const u=a+t*dx-x,v=b+t*dy-y;
+      if(Math.hypot(Math.max(0,Math.abs(u*cos+v*sin)-width),
+         Math.max(0,Math.abs(v*cos-u*sin)-length))<r+.05)return false;
+    }
+  }
+  for(const along of [-length,-length/2,0,length/2,length]){
+    for(const side of [-width,0,width]){
+      const u=x-sin*along+cos*side,v=y+cos*along+sin*side;
+      if(blocked(u,v)||bumpsTrunk(u,v)||Math.hypot(u-6.78,v+104.85)<4.65)return false;
+    }
+  }
+  return true;
+}
+function standPoint([x,y,a]){
+  for(const offset of [0,.48,-.48]){
+    const u=x-.88*Math.sin(a)+offset*Math.cos(a),v=y+.88*Math.cos(a)+offset*Math.sin(a);
+    if(openGround(u,v))return [u,v];
+  }
+}
+function onFoot(keepInput=false){
+  const exit=seat&&standPoint(seat);
+  if(exit)C.position.set(exit[0],EYE,-exit[1]);
+  if(ride||seat){C.position.y=EYE;if(!keepInput)stopMotion()}
   ride='';seat=null;velocity=0;transport.value='';dismount.hidden=true;
+  moveButton.textContent='↑ Hold to walk';moveButton.setAttribute('aria-label','Hold to walk forward');
   for(const model of Object.values(fleet))model.root.visible=false;
 }
-dismount.onclick=onFoot;
+dismount.onclick=()=>{onFoot();drawMM()};
 transport.onchange=()=>{
   const next=transport.value;
   onFoot();
-  if(!next)return;
+  if(!next){toggleDrawer(false);return}
   if(!walk||activeInterior||AR||footHeight>.16){
     progressLabel.textContent='Choose an outdoor walking spot first.';return;
   }
   if(next==='sit'){
-    seat=restSpots.filter(([x,y])=>!blocked(x,y)&&!bumpsTrunk(x,y))
+    seat=restSpots.filter(p=>!blocked(p[0],p[1])&&!bumpsTrunk(p[0],p[1])&&standPoint(p))
       .sort(([x,y],[u,v])=>Math.hypot(x-C.position.x,y+C.position.z)-Math.hypot(u-C.position.x,v+C.position.z))[0];
-    if(!seat)return;
+    if(!seat){progressLabel.textContent='No accessible bench nearby.';return}
     C.position.set(seat[0],1.21,-seat[1]);yaw=seat[2];pitch=0;
-  }else ride=next;
+  }else{
+    if(!fitsRide(next,C.position.x,-C.position.z,yaw)){
+      progressLabel.textContent='Too close to an obstacle. Move onto a clear path.';return;
+    }
+    ride=next;fleet[ride].root.rotation.y=yaw;
+    drive(0,0,0,false);
+  }
   transport.value=next;dismount.hidden=false;
+  if(ride){
+    moveButton.textContent=ride==='bike'?'↑ Hold to pedal':'↑ Hold to drive';
+    moveButton.setAttribute('aria-label',moveButton.textContent.slice(2));
+  }
   dismount.textContent=seat?'Stand up':'Dismount';
-  toggleDrawer(false);transport.blur();
+  toggleDrawer(false);transport.blur();drawMM();
 };
 function drive(dt,forward,steer,fast){
   const cart=ride==='cart',model=fleet[ride];
   const target=THREE.MathUtils.clamp(forward,-.36,1)*(cart?9:6)*(fast?1.32:1);
   velocity=THREE.MathUtils.damp(velocity,target,forward?3.2:7,dt);
-  yaw-=steer*dt*(cart?1.6:2.1);
-  const distance=velocity*dt,n=Math.max(1,Math.ceil(Math.abs(distance)/.09));
-  const sin=Math.sin(yaw),cos=Math.cos(yaw);
+  if(Math.abs(velocity)<.005)velocity=0;
+  const old=model.root.rotation.y,turn=yaw-old-steer*dt*(cart?1.6:2.1);
+  const rotation=Math.atan2(Math.sin(turn),Math.cos(turn));
+  yaw=old;
+  const distance=velocity*dt,n=Math.max(1,Math.ceil(Math.max(Math.abs(distance),Math.abs(rotation))/.09));
   for(let i=0;i<n;i++){
-    const x=C.position.x-sin*distance/n,y=-C.position.z+cos*distance/n;
-    let hit=false;
-    for(const side of [-1,0,1]){
-      const reach=Math.sign(distance)*(cart?.94:.81),offset=side*(cart?.53:.16);
-      const u=x-sin*reach+cos*offset,v=y+cos*reach+sin*offset;
-      if(blocked(u,v)||bumpsTrunk(u,v)||Math.hypot(u-6.78,v+104.85)<4.65||
-         fixtures.some(([a,b,r])=>Math.hypot(a-u,b-v)<r+.10)){hit=true;break}
-    }
-    if(hit){velocity=0;break}
-    C.position.set(x,cart?1.47:1.62,-y);
+    const x=C.position.x,y=-C.position.z;
+    if(rotation&&fitsRide(ride,x,y,yaw+rotation/n))yaw+=rotation/n;
+    if(!velocity)continue;
+    const u=x-Math.sin(yaw)*distance/n,v=y+Math.cos(yaw)*distance/n;
+    if(!fitsRide(ride,u,v,yaw)){velocity=0;continue}
+    C.position.set(u,cart?1.47:1.62,-v);
     for(const wheel of model.wheels)wheel.rotation.x-=distance/n/model.radius;
   }
+  C.position.y=cart?1.47:1.62;
   model.root.position.set(C.position.x,.081,C.position.z);
   model.root.rotation.y=yaw;
   C.rotation.set(pitch,yaw,0,'YXZ');
@@ -4796,7 +4889,8 @@ challenge.onclick=()=>{
 };
 function activities(dt,view){
   if(ride)fleet[ride].root.visible=view!==C&&walk&&!AR;
-  if(stopIndex<0||AR||!walk)return;
+  if(!walk||AR){objective.textContent="";return}
+  if(stopIndex<0)return;
   const [name,x,y,r]=missions[stopIndex],dx=x-C.position.x,dy=y+C.position.z;
   const distance=Math.hypot(dx,dy);
   if(distance<r){
@@ -4930,7 +5024,7 @@ function saveTour(){
 }
 resumeWalk.onclick=()=>{if(savedWalk)jump(()=>setWalk(true,...savedWalk))};
 document.getElementById('save-walk').onclick=()=>{
-  if(!walk||AR||activeInterior||footHeight>.16||!inCampus(C.position.x,-C.position.z)||blocked(C.position.x,-C.position.z)){
+  if(!walk||AR||activeInterior||footHeight>.16||!inCampus(C.position.x,-C.position.z)||seat||!openGround(C.position.x,-C.position.z)){
     progressLabel.textContent='Choose an outdoor walking spot on campus.';
     return;
   }
@@ -5084,7 +5178,7 @@ const anim=document.getElementById('anim');let last=performance.now(),dayTime=+s
   visits.add(activeInterior.id);saveTour();
  }
  updateRain(dt);updateAudio();
- const view=renderPlayerCamera(dt,walk&&(thirdPerson||ride||seat)&&!activeInterior&&!AR,yaw,pitch,footHeight,motionSetting.checked);
- activities(dt,view);syncTour(dt);
+ const view=renderPlayerCamera(dt,walk&&thirdPerson&&!activeInterior&&!AR,yaw,pitch,footHeight,motionSetting.checked);
+ clearSightline(view);activities(dt,view);syncTour(dt);
  sky.position.copy(view.position);R.render(S,view)})();
 </script>
