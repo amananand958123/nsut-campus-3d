@@ -8,7 +8,16 @@ Data: © OpenStreetMap contributors (ODbL) · tree canopy © Meta & WRI (CC BY 4
 
 ## Walkable interiors
 
-Use **Explore → Walkable interiors** to visit eight buildings. At Central Library, take either side staircase to the raised entrance. On a phone, tap **Hide controls** for a clear view and **Show controls** to restore the panels. The interior dimensions and floor layouts are illustrative.
+Use **Explore → Walkable interiors** to choose one of eight buildings. Tick **Start inside the room** before you choose, or approach the entrance and tap **Go inside**. You can also walk through the glass doors. At the Library, either side staircase leads to the raised entrance. Tap the building name indoors to collapse the controls.
+
+The lecture theatre has two stepped aisles and 125 seats. The Library and Blocks 4, 5 and 6 have upper floors. **Floor plan** shows a route to the room or point you choose. **Exit tour** returns you outside. Room layouts, furnishings, teaching slides and the canteen menu are illustrative.
+
+## Walking controls
+
+- Use the camera button or **V** to switch between first and third person outdoors. Interiors use first person.
+- Walk with **WASD** or the arrow keys. Hold **Shift** to run. Drag to look around.
+- On a phone, hold the left side or **Hold to walk**. Slide up to run and drag the right side to look.
+- **Hide controls** clears the view. **Show controls** restores the panels.
 
 ## Photo credit
 
