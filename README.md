@@ -2,15 +2,19 @@
 
 Walk the NSUT Dwarka campus in 3D, get walking directions, and follow the route through your phone camera (AR).
 
-Open: https://amananand958123.github.io/nsut-campus-3d/
+[Walk the campus](https://amananand958123.github.io/nsut-campus-3d/) · [Open the campus map](https://amananand958123.github.io/nsut-campus-3d/map.html)
 
 Data: © OpenStreetMap contributors (ODbL) · tree canopy © Meta & WRI (CC BY 4.0) · imagery © Esri (streamed, not stored). Building heights partly approximated; see the in-page notes.
 
 ## Walkable interiors
 
-Use **Explore → Walkable interiors** to choose one of eight buildings. Tick **Start inside the room** before you choose, or approach the entrance and tap **Go inside**. You can also walk through the glass doors. At the Library, either side staircase leads to the raised entrance. Tap the building name indoors to collapse the controls.
+Use **Explore → Walkable interiors** to choose one of twelve buildings. Tick **Start inside the room** before you choose, or approach the entrance and tap **Go inside**. You can also walk through the glass doors. At the Library, either side staircase leads to the raised entrance. Tap the building name indoors to collapse the controls.
 
-The lecture theatre has two stepped aisles and 125 seats. The Library and Blocks 4, 5 and 6 have upper floors. **Floor plan** shows a route to the room or point you choose. **Exit tour** returns you outside. Room layouts, furnishings, teaching slides and the canteen menu are illustrative.
+The lecture theatre has two stepped aisles and 125 seats. Eight interiors have an upper level. Use the stairs or approach the lift doors until **Take lift** becomes available. **Floor plan** shows a route to the room or point you choose. **Exit tour** returns you outside. Room layouts, furnishings, teaching slides and the canteen menu are illustrative.
+
+## Campus landmarks
+
+Choose **NSUT Main Gate** in Explore to arrive from the street. The university name follows the curved wall on the left beside the planted entrance. The covered passage through Admin Block connects the forecourt to the Library promenade. Nescafé and Central Fountain are available in Explore and Directions.
 
 ## Walking controls
 
