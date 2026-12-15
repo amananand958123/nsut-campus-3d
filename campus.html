@@ -1319,10 +1319,10 @@ const InteriorLayout = (() => {
     12829797: {name:'Saraswati Hostel',room:'Student room preview',type:'residence',furnishing:'saraswati'},
     12824490: {name:'Central Workshop · fitting hall preview',room:'Fitting hall preview',type:'workshop',previewOnly:true},
     5260165: {name:'Library Block', room:'Stacks & reading hall', upperRoom:'Central Computer Centre & Digital Library', type:'library', levels:2, hasLift:true},
-    12821731: {name:'Block 4', room:'Electronics lab preview', upperRoom:'VLSI lab preview', type:'classroom', furnishing:'electronics', upperType:'vlsi', levels:2, hasLift:true},
+    12821731: {name:'Block 4', academicWing:true, room:'Electronics lab preview', upperRoom:'VLSI lab preview', type:'classroom', furnishing:'electronics', upperType:'vlsi', levels:2, hasLift:true},
     12821733: {name:'Connecting Block', room:'Classroom 110', upperRoom:'Mini Auditorium', type:'classroom', upperType:'mini-auditorium', levels:2, hasLift:true},
-    12821732: {name:'Block 5', room:'Computer lab study', upperRoom:'Indoor Sports & Gym', type:'classroom', furnishing:'computer', upperType:'gym', levels:2, hasLift:true},
-    12824489: {name:'Block 6', room:'Robotics lab study', upperRoom:'Engineering Drawing & CAD hall', type:'classroom', furnishing:'robotics', levels:2, hasLift:true},
+    12821732: {name:'Block 5', academicWing:true, room:'Computer lab study', upperRoom:'Indoor Sports & Gym', type:'classroom', furnishing:'computer', upperType:'gym', levels:2, hasLift:true},
+    12824489: {name:'Block 6', academicWing:true, room:'Instrumentation lab preview', upperRoom:'Engineering Drawing & CAD preview', type:'classroom', furnishing:'robotics', levels:2, hasLift:true},
     352511730: {name:'Admin Block', room:'Visitor reception', type:'reception', hasLift:true},
     952148762: {name:'Lecture Theatre Complex', room:'Lecture hall study', type:'auditorium', hasLift:true},
     952148763: {name:'Students’ Centre', room:'Dining hall', type:'canteen'},
@@ -1389,6 +1389,22 @@ const InteriorLayout = (() => {
     return null;
   }
 
+  // Describe the visible flights and the walkable slope with the same geometry.
+  function stairParts(layout) {
+    const {stair,academicWing}=layout;
+    if(!stair)return [];
+    const {z0,z1}=stair;
+    if(!academicWing)return [{start:z0,end:z1,base:0,rise:storey,count:steps}];
+    const count=9,landing=.90;
+    const start=z0+(z1-z0-landing)*count/steps,end=start+landing;
+    const rise=storey*count/steps;
+    return [
+      {start:z0,end:start,base:0,rise,count},
+      {start,end,base:rise,rise:0,count:0},
+      {start:end,end:z1,base:rise,rise:storey-rise,count:steps-count}
+    ];
+  }
+
   function walls(layout) {
     const {half,depth,partition,roomDoor,upper,stair}=layout;
     const walls=[];
@@ -1409,11 +1425,12 @@ const InteriorLayout = (() => {
     add(-doorHalf,doorHalf,-.23,.24,doorTop,floorY+storey);
     doorway(partition,roomDoor,.91,floorY,floorY+storey-.17);
     if (stair) {
-      add(stair.x0+.03,stair.x0+.09,stair.z0,stair.z1,floorY,floorY+storey+1.08,'rail');
-      add(stair.x1-.07,stair.x1+.07,stair.z0,stair.z1,floorY,floorY+storey-.17,'stair');
+      const guard=layout.academicWing?'stairGuard':'rail';
+      add(stair.x0+.03,stair.x0+.09,stair.z0,stair.z1,floorY,floorY+storey+1.08,guard);
+      add(stair.x1-.07,stair.x1+.07,stair.z0,stair.z1,floorY,floorY+storey-.17,layout.academicWing?'stairGuard':'stair');
       add(stair.x0,stair.x1,stair.z1-.03,stair.z1+.07,floorY,floorY+storey-.08,'stair');
-      add(stair.x1-.07,stair.x1+.07,stair.z0,stair.z1,floorY+storey,floorY+storey+.94,'rail');
-      add(stair.x0,stair.x1,stair.z0-.07,stair.z0+.07,floorY+storey,floorY+storey+.94,'rail');
+      add(stair.x1-.07,stair.x1+.07,stair.z0,stair.z1,floorY+storey,floorY+storey+.94,guard);
+      add(stair.x0,stair.x1,stair.z0-.07,stair.z0+.07,floorY+storey,floorY+storey+.94,guard);
       doorway(depth-2.7,roomDoor,.96,floorY+storey,floorY+2*storey-.16);
     }
     return walls;
@@ -1425,8 +1442,10 @@ const InteriorLayout = (() => {
     const t=layout.theatre;
     if(t)return floorY+t.riser*clamp(Math.floor((z-t.firstEdge+.0001)/t.pitch),0,t.rows-1);
     if (!s) return floorY;
-    if(x>=s.x0 && x<s.x1 && z>=s.z0 && z<s.z1)
-      return floorY+storey*(z-s.z0)/(s.z1-s.z0);
+    if(x>=s.x0 && x<s.x1 && z>=s.z0 && z<s.z1){
+      const {start,end,base,rise}=stairParts(layout).find(part=>z<part.end);
+      return floorY+base+rise*(z-start)/(end-start);
+    }
     if(current>floorY+storey-.30) return floorY+storey;
     return floorY;
   }
@@ -1532,7 +1551,7 @@ const InteriorLayout = (() => {
     return {position,target,floor,pitch:Math.atan2(aim-floor-1.65,Math.hypot(target[0]-x,target[1]-z))};
   }
 
-  return {profiles,fit,roomView,walls,altitude,hits,step,floorRoute,radius,floorY,storey,doorHalf,doorTop,steps};
+  return {profiles,fit,roomView,walls,stairParts,altitude,hits,step,floorRoute,radius,floorY,storey,doorHalf,doorTop,steps};
 })();
 if (typeof module !== 'undefined') module.exports=InteriorLayout;
 </script><script>// Each frond has its own bent midrib and two sloping halves. A shared mask
@@ -4828,8 +4847,8 @@ function cutPortal(geometry, layout) {
 }
 
 function buildInterior(layout) {
-  const {half,depth,partition,roomDoor,upper,stair,type,angle}=layout;
-  const {floorY,storey,doorHalf,doorTop,steps}=InteriorLayout;
+  const {half,depth,partition,roomDoor,upper,stair,type,angle,academicWing}=layout;
+  const {floorY,storey,doorHalf,doorTop,stairParts}=InteriorLayout;
   const center=layout.world(0,0), group=new THREE.Group();
   group.position.set(center[0],layout.id===LIBRARY_ID?libraryApproach.rise:0,-center[1]);group.rotation.y=angle;
   S.add(group);
@@ -4946,6 +4965,7 @@ function buildInterior(layout) {
   const lining=.071;
   for (const a of solids) {
     const isFront=a.z0<.02&&a.z1===.24;
+    if(a.kind==='stairGuard')continue;
     const isRail=a.kind==='rail';
     const floorBand=a.low<.3&&!isFront;
     // Keep the interior lining behind the surveyed exterior. At shallow
@@ -4998,21 +5018,49 @@ function buildInterior(layout) {
   if(stair){
     for(const [x0,x1,z0,z1] of [[-half,stair.x0,.23,depth],[stair.x1,half,.23,depth],
       [stair.x0,stair.x1,.23,stair.z0],[stair.x0,stair.x1,stair.z1,depth]]) paving(x0,x1,z0,z1,floorY+storey);
-    const step=(stair.z1-stair.z0)/steps;
-    for(let i=0;i<steps;i++){
-      const rise=storey*(i+1)/steps;
-      const x=(stair.x0+stair.x1)/2,z=stair.z0+(i+.5)*step;
-      add('tile',x,floorY+rise/2,z,stair.x1-stair.x0,rise,step+.006);
-      add('dark',x,floorY+rise+.006,z-step*.40,stair.x1-stair.x0,.012,.035);
-      for(const side of [-1,1])add('amber',x+side*(stair.x1-stair.x0)*.41,
-          floorY+rise+.005,z,.054,.009,step-.012);
-      if(i%3===0)add('rail',stair.x0+.06,floorY+rise+.5,z,.035,1,.035);
+    const x=(stair.x0+stair.x1)/2,width=stair.x1-stair.x0;
+    function stairRail(x,start,end,bottom,rise) {
+      const bar=new THREE.Mesh(new THREE.BoxGeometry(.044,.046,Math.hypot(rise,end-start)),
+        material(academicWing?'steel':'grain'));
+      bar.rotation.x=-Math.atan2(rise,end-start);
+      bar.position.set(x,bottom+rise/2,(start+end)/2);group.add(bar);
     }
-    const slope=Math.atan2(storey,stair.z1-stair.z0);
-    const hand=new THREE.Mesh(new THREE.BoxGeometry(.058,.064,Math.hypot(storey,stair.z1-stair.z0)),material('grain'));
-    hand.rotation.x=-slope;
-    hand.position.set(stair.x0+.06,floorY+storey/2+1.05,(stair.z0+stair.z1)/2);
-    group.add(hand);
+    for(const {start,end,base,rise,count} of stairParts(layout)){
+      const pitch=(end-start)/(count||1);
+      for(let i=0;i<(count||1);i++){
+        const y=floorY+base+rise*(i+1)/(count||1);
+        const z=start+(i+.5)*pitch;
+        add(academicWing?'granite':'tile',x,(floorY+y)/2,z,width,y-floorY,pitch+.004);
+        if(count)add('dark',x,y+.006,z-pitch*.40,width,.012,.035);
+        for(const side of [-1,1])add('amber',x+side*width*.41,
+          y+.006,z,academicWing?.105:.054,.010,pitch-.004);
+        if(!academicWing&&i%3===0)add('rail',stair.x0+.06,y+.5,z,.035,1,.035);
+      }
+      if(academicWing){
+        for(const edge of [stair.x0+.06,stair.x1-.06]){
+          for(const height of [.53,.96])stairRail(edge,start,end,floorY+base+height,rise);
+          const posts=Math.max(1,Math.ceil((end-start)/.62));
+          for(let i=0;i<posts;i++){
+            const t=i/posts;
+            add('metal',edge,floorY+base+rise*t+.48,start+(end-start)*t,.046,.96,.048);
+          }
+        }
+      }else stairRail(stair.x0+.06,start,end,floorY+1.05,rise);
+    }
+    if(academicWing){
+      const y=floorY+storey,edge=stair.x1+.025,z=(stair.z0+stair.z1)/2;
+      for(const height of [.52,.96]){
+        stairRail(edge,stair.z0-.04,stair.z1,y+height,0);
+        add('steel',x,y+height,stair.z0-.04,width,.046,.044);
+      }
+      for(let i=0;i<=10;i++){
+        add('metal',edge,y+.48,stair.z0+(stair.z1-stair.z0)*i/10,.049,.96,.049);
+        if(i<=3)add('metal',stair.x0+width*i/3,y+.48,stair.z0-.04,.049,.96,.049);
+      }
+      for(const x of [stair.x0+.06,stair.x1-.06])
+        add('metal',x,y+.48,stair.z1,.046,.96,.048);
+      add('granite',edge,y+.039,z,.14,.078,stair.z1-stair.z0);
+    }
     label(layout.upperRoom,'Illustrative interior',roomDoor,floorY+storey+2.75,depth-2.844,2,.6,Math.PI);
     label('Stairs up','Level 1',-half+1.14,2.4,2.45,1.48,.49,Math.PI);
     label('Stairs down','Ground floor',-half+.95,floorY+storey+2.18,depth-.08,1.43,.47,Math.PI);
@@ -5078,6 +5126,42 @@ function buildInterior(layout) {
   add('trim',0,floorY+railHeight,depth-.032,half*2-.115,.055,.041);
   for(let z=.7;z<partition-.15;z+=.72)for(const x of [-1.38,1.38])
     add('amber',x,floorY+.006,z,.019,.01,.724);
+
+  if(academicWing){
+    const department={
+      electronics:'Electronics and Communication',
+      computer:'Computer Engineering and IT',
+      robotics:'Instrumentation and Manufacturing'
+    }[layout.furnishing];
+    for(const [level,end] of [[0,partition],[1,depth-2.7]]){
+      const y=floorY+level*storey;
+      const wallX=half-lining-.026,side=(roomDoor+.94+half)/2;
+      const panelWidth=half-roomDoor-1.06;
+      add('panel',side,y+.47,end-.129,panelWidth,.94,.033);
+      add('granite',side,y+.082,end-.153,panelWidth,.162,.061);
+      add('trim',side,y+.95,end-.155,panelWidth,.045,.052);
+      add('grain',side,y+1.80,end-.135,1.94,.73,.061);
+      label(layout.name,department,side,y+1.80,end-.168,1.84,.63,Math.PI);
+      for(const z of [3.23,5.15,7.07]){
+        if(z+.70>end-.18)continue;
+        add('panel',wallX,y+.49,z,.027,.97,1.87);
+        if(level===0||layout.upperType!=='gym'){
+          add('steel',wallX-.028,y+1.99,z,.069,1.23,1.55);
+          add('glassLite',wallX-.066,y+1.99,z,.025,1.12,1.44);
+          for(const dz of [-.70,0,.70])add('metal',wallX-.085,y+1.99,z+dz,.044,1.17,.027);
+          add('metal',wallX-.085,y+2.17,z,.043,.033,1.44);
+          add('granite',wallX-.08,y+1.396,z,.135,.060,1.60);
+        }
+        if(level===0)for(const x of [-1.52,1.51]){
+          add('steel',x,y+storey-.209,z,.28,.079,1.14);
+          add('lamp',x,y+storey-.254,z,.233,.017,1.08);
+        }
+      }
+      for(const x of [roomDoor-.979,roomDoor+.979])
+        add('granite',x,y+.32,end-.16,.091,.65,.064);
+      add('grain',roomDoor,y+2.48,end-.154,2.03,.088,.075);
+    }
+  }
 
   const accentZ=partition-.135;
   for(const sign of [-1,1]) {
@@ -5465,6 +5549,7 @@ function buildInterior(layout) {
       for(const side of [-1,1]){
         const x=side*stationX;
         table(x,mid,floorY,.69,benchLength,false);
+        add('ccnFrame',x,floorY+.785,mid,.726,.027,benchLength+.023);
         add('steel',x+side*.35,floorY+.92,mid,.073,.21,benchLength);
         for(let i=0;i<4;i++){
           const z=mid+(i-1.5)*benchLength*.218;
@@ -5472,6 +5557,9 @@ function buildInterior(layout) {
           add('graphite',x-side*.079,floorY+.924,z-.066,.019,.135,.210);
           add('green',x-side*.091,floorY+.938,z-.078,.008,.076,.128);
           for(let j=0;j<3;j++)add('metal',x-side*.097,floorY+.942,z+.060+j*.040,.032,.041,.025);
+          add('paper',x+side*.32,floorY+1.23,z,.033,.092,.135);
+          for(const offset of [-.035,.035])
+            add('graphite',x+side*.295,floorY+1.229,z+offset,.019,.026,.029);
           const seatX=x-side*.56;
           solids.push({x0:seatX-.14,x1:seatX+.14,z0:z-.16,z1:z+.16,low:floorY,high:floorY+.475});
           add('deskOak',seatX,floorY+.449,z,.308,.052,.325);
@@ -5484,9 +5572,9 @@ function buildInterior(layout) {
       const span=Math.min(3.42,half*.653);
       table(x,z,floorY,span,.6,false);
       // Keep a clear central aisle and leave the cross aisle at the rear.
-      add('grain',x,floorY+.52,z+.243,span-.125,.3,.039);
+      add(furnishings==='computer'?'labBlue':'grain',x,floorY+.52,z+.243,span-.125,.3,.039);
       add('metal',x,floorY+.272,z+.225,span-.12,.034,.032);
-      const seats=furnishings?[-span*.25,span*.25]:[0];
+      const seats=furnishings==='computer'?[-span*.30,0,span*.30]:furnishings?[-span*.25,span*.25]:[0];
       for(const xo of seats){
         const u=x+xo;
         const w=furnishings?.227:span*.47;
@@ -5514,7 +5602,7 @@ function buildInterior(layout) {
         add('green',x-.31,y+.028,z,.223,.048,.243);
       }
       if(furnishings==='computer'){
-        for(const offset of [-span*.25,span*.25]){
+        for(const offset of seats){
           add('graphite',x+offset,y+.016,z,.27,.023,.12);
           add('metal',x+offset,y+.055,z+.19,.17,.055,.15);
           add('metal',x+offset,y+.128,z+.20,.064,.135,.042);
@@ -5523,6 +5611,8 @@ function buildInterior(layout) {
           for(let j=0;j<7;j++)add(j===0?'labYellow':j%2?'frosted':'labBlue',x+offset-.048+(j%3)*.015,y+.331-j*.019,z+.17,.125+(j%4)*.019,.004,.004);
           for(let j=0;j<4;j++)add('steel',x+offset,y+.03,z-.041+j*.026,.228,.007,.009);
           add('graphite',x+offset+.21,y+.023,z-.034,.063,.038,.089);
+          add('dark',x+offset+.24,floorY+.233,z+.163,.128,.382,.25);
+          add('green',x+offset+.24,floorY+.347,z+.035,.018,.013,.007);
         }
         add('graphite',x,y+.019,z+.262,span-.159,.045,.043);
       }
@@ -5560,13 +5650,14 @@ function buildInterior(layout) {
       add('paper',x-.333,floorY+1.51,z+.28,.014,.125,.139);
       for(const side of [-1,1])add('dark',x-.345,floorY+1.375,z+.28+side*.064,.018,.027,.027);
     }
-    const board=Math.min(4.62,half*1.19);
-    add('green',0,1.93,depth-.087,board,1.36,.17);
+    const board=furnishings==='electronics'?2.38:Math.min(4.62,half*1.19);
+    const boardX=furnishings==='electronics'?-half*.24:0;
+    add('green',boardX,1.93,depth-.087,board,1.36,.17);
     for(const side of [-1,1]){
-      add('steel',side*(board/2+.018),1.93,depth-.143,.036,1.427,.087);
-      add('steel',0,1.93+side*.696,depth-.143,board+.07,.037,.087);
+      add('steel',boardX+side*(board/2+.018),1.93,depth-.143,.036,1.427,.087);
+      add('steel',boardX,1.93+side*.696,depth-.143,board+.07,.037,.087);
     }
-    add('paper',-.87,1.31,depth-.2,.174,.035,.049);
+    add('paper',boardX-.74,1.31,depth-.2,.174,.035,.049);
     if(furnishings==='electronics'){
       const x=-half+.79;
       // In the signed room photo the teaching board is exposed and the
@@ -5577,13 +5668,28 @@ function buildInterior(layout) {
       const tray=half-1.18;
       add('steel',tray,floorY+.92,depth-.68,.47,.032,.32);
       add('labBlue',tray,floorY+1.04,depth-.68,.33,.21,.27);
+    }else if(furnishings==='robotics'){
+      const chart=tex(512,288,(g,w,h)=>{
+        g.fillStyle='#e8e7d5';g.fillRect(0,0,w,h);
+        g.fillStyle='#25474d';g.font='bold 24px system-ui';g.fillText('PROCESS CONTROL',25,39);
+        g.strokeStyle='#436267';g.lineWidth=5;g.strokeRect(52,94,100,116);g.strokeRect(335,111,120,67);
+        g.beginPath();g.moveTo(154,146);g.lineTo(335,146);g.lineTo(319,137);
+        g.moveTo(335,178);g.lineTo(335,241);g.lineTo(102,241);g.lineTo(102,208);g.stroke();
+        g.font='19px system-ui';g.fillText('Sensor',68,154);g.fillText('Controller',349,151);
+      });
+      add('steel',.23,2.03,depth-.183,1.66,.96,.030);
+      display(chart,.23,2.03,depth-.202,1.60,.90);
     }else{
       display(lessonSlide(layout.room),.24,2.10,depth-.19,1.9,1.07);
       add('metal',.24,2.65,depth-.20,2.01,.07,.08);
       add('white',.24,3.11,Math.min(partition+1.2,depth-2),.31,.12,.26);
       add('metal',.24,3.29,Math.min(partition+1.2,depth-2),.045,.31,.045);
     }
-    add('grain',0,1.26,depth-.19,Math.min(4,half*1.52),.08,.15);
+    add('grain',boardX,1.26,depth-.19,board-.22,.08,.15);
+    if(furnishings==='electronics'){
+      table(boardX,depth-.93,floorY,1.41,.51,false);
+      add('ccnFrame',boardX,floorY+.78,depth-.93,1.46,.026,.535);
+    }
     solid('grain',half-.79,floorY,depth-.65,.7,.96,.66);
   } else if(type==='smartclass'){
     for(const x of [-half*.54,half*.54])for(const z of [partition+1.15,partition+2.60]){
@@ -5750,6 +5856,9 @@ function buildInterior(layout) {
           add('labBlue',x-.126,y+.838,z+.177,.007,.014,.026);
           add('steel',x-.016,y+.797,z,.258,.032,.223);
           add('graphite',x-.272,y+.796,z,.136,.021,.31);
+          add('metal',x+.22,y+.45,z+.26,.22,.44,.123);
+          add('steel',x+.108,y+.54,z+.26,.015,.012,.060);
+          add('grain',x-.28,y+.796,z+.32,.090,.025,.103);
           const seatX=x-.70;
           solids.push({x0:seatX-.205,x1:seatX+.205,z0:z-.215,z1:z+.215,low:y,high:y+.90});
           add('birch',seatX,y+.47,z,.39,.072,.39);
@@ -5846,10 +5955,21 @@ function buildInterior(layout) {
       }
       for(const dz of [5.35,7.85]){
         solids.push({x0:1.42,x1:3.08,z0:dz-.46,z1:dz+.46,low:y,high:y+1.00});
-        add('birch',2.25,y+.86,dz,1.62,.05,.88);
-        for(const lx of [-.72,.72])for(const lz of [-.36,.36])add('metal',2.25+lx,y+.43,dz+lz,.05,.86,.05);
-        add('paper',2.25,y+.90,dz,1.18,.025,.74);
-        add('metal',2.25,y+.92,dz-.14,1.12,.03,.04);
+        const board=new THREE.Group();
+        board.position.set(2.25,y+.91,dz);board.rotation.x=-.19;group.add(board);
+        for(const [key,x,h,z,w,thickness,length] of [
+          ['birch',0,0,0,1.62,.052,.88],['paper',-.11,.031,0,1.13,.009,.69],
+          ['metal',-.11,.045,-.16,1.15,.023,.032],['metal',-.68,.045,0,.034,.023,.74],
+          ['graphite',.56,.044,-.24,.18,.024,.025],['trim',0,.043,-.416,1.62,.035,.033]
+        ]){
+          const piece=new THREE.Mesh(new THREE.BoxGeometry(w,thickness,length),material(key));
+          piece.position.set(x,h,z);board.add(piece);
+        }
+        for(const lx of [-.72,.72])for(const lz of [-.36,.36]){
+          const height=.91+lz*.19;
+          add('metal',2.25+lx,y+height/2,dz+lz,.05,height,.05);
+        }
+        add('metal',2.25,y+.35,dz+.32,1.46,.047,.047);
         solids.push({x0:2.02,x1:2.48,z0:dz-.76,z1:dz-.32,low:y,high:y+.62});
         add('metal',2.25,y+.48,dz-.54,.36,.06,.36);
         add('metal',2.25,y+.24,dz-.54,.06,.48,.06);
@@ -5895,7 +6015,7 @@ function buildInterior(layout) {
         add('white',2.55,y+.90,sz+.42,.36,.24,.20);
       }
     }
-    if(!vlsi)label(layout.upperRoom,'Illustrative layout',.23,y+1.84,depth-.025,2.60,.87,Math.PI);
+    if(!academicWing&&!vlsi)label(layout.upperRoom,'Illustrative layout',.23,y+1.84,depth-.025,2.60,.87,Math.PI);
     add('panel',0,y+.46,depth-.014,half*2-.1,.92,.024);
     add('trim',0,y+.91,depth-.027,half*2-.1,.054,.049);
   }
@@ -5921,17 +6041,19 @@ function buildInterior(layout) {
       const sz=y>1?3.43:partition+.37,ez=depth-.31;
       const count=Math.max(2,Math.round((ez-sz)/1.38));
       const gap=(ez-sz)/count;
-      for(let i=0;i<count;i++){
-        const z=sz+gap*(i+.5),x=-half+lining-.025;
-        add('glassLite',x+.041,y+1.945,z,.044,1.46,gap-.059);
+      const windowSides=layout.furnishing==='electronics'&&y<1?[-1,1]:[-1];
+      for(const wallSide of windowSides)for(let i=0;i<count;i++){
+        const z=sz+gap*(i+.5),x=wallSide*(half-lining+.025);
+        const inset=offset=>x-wallSide*offset;
+        add('glassLite',inset(.041),y+1.945,z,.044,1.46,gap-.059);
         for(const side of [-1,1]){
-          add('steel',x+.082,y+1.945,z+side*(gap/2-.016),.081,1.52,.031);
-          add('steel',x+.073,y+1.945+side*.737,z,.078,.032,gap);
+          add('steel',inset(.082),y+1.945,z+side*(gap/2-.016),.081,1.52,.031);
+          add('steel',inset(.073),y+1.945+side*.737,z,.078,.032,gap);
         }
-        add('metal',x+.081,y+2.37,z,.076,.034,gap-.027);
-        add('metal',x+.086,y+1.796,z,.067,1.17,.022);
-        add('rib',x+.105,y+1.17,z,.187,.061,gap);
-        for(let j=0;j<4;j++)add('rib',x+.116,y+2.431+j*.06,z,.098,.025,gap-.078);
+        add('metal',inset(.081),y+2.37,z,.076,.034,gap-.027);
+        add('metal',inset(.086),y+1.796,z,.067,1.17,.022);
+        add('rib',inset(.105),y+1.17,z,.187,.061,gap);
+        for(let j=0;j<4;j++)add('rib',inset(.116),y+2.431+j*.06,z,.098,.025,gap-.078);
       }
       const z0=y>1?.72:partition+.41;
       for(let j=0;j<3;j++){
@@ -5939,7 +6061,8 @@ function buildInterior(layout) {
         add('rib',0,y+storey-.21,z,2*half,.13,.22);
       }
       for(const side of [-1,1]){
-        for(let z=z0+1;z<depth-.26;z+=1.94){
+        const panelCeiling=layout.furnishing==='electronics'||(y>1&&layout.upperType==='gym');
+        for(let z=z0+1;z<depth-.26&&!panelCeiling;z+=1.94){
           add('steel',side*half*.53,y+storey-.212,z,1.37,.087,.312);
           add('lamp',side*half*.53,y+storey-.264,z,1.272,.032,.221);
         }
@@ -6446,7 +6569,12 @@ function drawFloorPlan(ctx,size,level) {
       const {x0,x1,z0,z1}=l.stair;
       ctx.fillStyle='#747e73';ctx.fillRect(px(x0),py(z1),(x1-x0)*scale,(z1-z0)*scale);
       ctx.strokeStyle='#a4aea3';ctx.lineWidth=1;
-      for(let j=1;j<InteriorLayout.steps;j++){const y=py(z0+(z1-z0)*j/InteriorLayout.steps);ctx.beginPath();ctx.moveTo(px(x0),y);ctx.lineTo(px(x1),y);ctx.stroke()}
+      for(const {start,end,count} of InteriorLayout.stairParts(l)){
+        for(let j=0;j<count;j++){
+          const y=py(start+(end-start)*j/count);
+          ctx.beginPath();ctx.moveTo(px(x0),y);ctx.lineTo(px(x1),y);ctx.stroke();
+        }
+      }
       ctx.fillStyle='#fff';ctx.font='bold '+size*.07+'px system-ui';ctx.textAlign='center';
       ctx.fillText(level?'↓':'↑',px((x0+x1)/2),py((z0+z1)/2));
     }
