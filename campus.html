@@ -2695,6 +2695,26 @@ function addReferenceEntrances() {
       sign(label,0,3.48,-1.578,3.22,.38,g);
     }else{
       const students=id===952148763;
+      if(id===12821732){
+        // The signed Block 5 footage shows a blue vertical panel on a brick pier.
+        const x=2.64;
+        block(g,brick,x,1.28,-.19,.67,2.56,.38);
+        block(g,limestone,x,.111,-.20,.71,.222,.42);
+        block(g,limestone,x,2.593,-.20,.71,.096,.41);
+        const map=tex(128,192,(ctx,w,h)=>{
+          ctx.fillStyle='#518fb3';ctx.fillRect(0,0,w,h);
+          ctx.strokeStyle='#8fb2bf';ctx.strokeRect(2,2,w-4,h-4);
+          ctx.fillStyle='#f7faf5';ctx.textAlign='center';
+          ctx.font='bold 34px sans-serif';ctx.fillText('BLOCK',w/2,75,w-15);
+          ctx.font='bold 55px sans-serif';ctx.fillText('5',w/2,141);
+        });
+        const plaque=new THREE.Mesh(new THREE.PlaneGeometry(.50,.75),
+          new THREE.MeshStandardMaterial({map,roughness:.73}));
+        plaque.position.set(x,1.65,-.387);plaque.rotation.y=Math.PI;
+        g.add(plaque);
+        const p=l.world(x,-.19);
+        obstacles.push([...p,.23]);
+      }
       const width=students?4.46:3.92,depth=students?1.18:.76;
       if(students){
         pavingAt(g,0,-3.9,4.4,7.8);
@@ -3197,6 +3217,61 @@ function addMainGate(gate){
     1.803,2.495,.305);
   nameplate.name='Netaji Subhas University of Technology';
   nameplate.userData.dynamic=true;
+
+  // The 2026 footage shows a row of outlets below the inscription, with
+  // runoff crossing the dark stepped tiers. Fit it to the existing wall.
+  const nozzleMaterial=surface(0x46484a,.48);
+  const droplets=[],jetPositions=[];
+  for(let i=0;i<18;i++){
+    const t=.078+i*.844/17;
+    const [x,z]=sample(t,.30);
+    block(nozzleMaterial,x,1.61,z,.092,.075,.094);
+    const curve=Array.from({length:9},(_,j)=>{
+      const u=j/8,[x,z]=sample(t,.32+.47*u);
+      return new THREE.Vector3(x,1.605+.28*u-1.47*u*u,z);
+    });
+    for(let j=0;j<curve.length-1;j++){
+      jetPositions.push(...curve[j].toArray(),...curve[j+1].toArray());
+    }
+    droplets.push(curve);
+  }
+  const jetGeo=new THREE.BufferGeometry();
+  jetGeo.setAttribute('position',new THREE.Float32BufferAttribute(jetPositions,3));
+  const jets=new THREE.LineSegments(jetGeo,new THREE.LineBasicMaterial({
+    color:0xdbf2f6,transparent:true,opacity:.53,depthWrite:false
+  }));
+  jets.name='Main Gate wall fountain jets';group.add(jets);
+  const film=course(new THREE.MeshStandardMaterial({
+    color:0x52686d,roughness:.25,transparent:true,opacity:.38,depthWrite:false,
+    side:THREE.DoubleSide
+  }),.418,.418,.513,.789);
+  film.name='Main Gate fountain catch ledge';film.userData.dynamic=true;
+  const water=new THREE.BufferGeometry(),drops=new Float32Array(droplets.length*4*3);
+  water.setAttribute('position',new THREE.BufferAttribute(drops,3).setUsage(THREE.DynamicDrawUsage));
+  const spray=new THREE.Points(water,new THREE.PointsMaterial({
+    color:0xcdeef2,size:.037,transparent:true,opacity:.75,depthWrite:false
+  }));
+  spray.name='Main Gate moving water';
+  spray.frustumCulled=false;
+  group.add(spray);
+  function animateWater(time){
+    // The gate has its own small effect. Pause updates when it is off-screen.
+    if(Math.abs(C.position.x-gx)>112||Math.abs(-C.position.z-gy)>112){
+      spray.visible=false;
+      return;
+    }
+    spray.visible=true;
+    for(const [i,curve] of droplets.entries()){
+      for(let n=0;n<4;n++){
+        const t=((time*.98+i*.071+n*.25)%1)*8,j=Math.floor(t),u=t-j;
+        const a=curve[j],b=curve[j+1],k=(i*4+n)*3;
+        drops[k]=a.x+(b.x-a.x)*u;
+        drops[k+1]=a.y+(b.y-a.y)*u;
+        drops[k+2]=a.z+(b.z-a.z)*u;
+      }
+    }
+    water.attributes.position.needsUpdate=true;
+  }
   for(let i=0;i<12;i++){
     const a=sample(i/12,.42),b=sample((i+1)/12,.42);
     obstacle((a[0]+b[0])/2,(a[1]+b[1])/2,.36,(b[0]-a[0])/2,(b[1]-a[1])/2);
@@ -3273,6 +3348,7 @@ function addMainGate(gate){
   }
   garden.finish();
   bakeDetails(group,(p,n)=>p.y<.25?.75:n.y<-.7?.60:1);
+  return animateWater;
 }
 
 </script>
@@ -4870,7 +4946,9 @@ function buildInterior(layout) {
       const rise=storey*(i+1)/steps;
       const x=(stair.x0+stair.x1)/2,z=stair.z0+(i+.5)*step;
       add('tile',x,floorY+rise/2,z,stair.x1-stair.x0,rise,step+.006);
-      add('dark',x,floorY+rise+.006,z-step*.4,stair.x1-stair.x0,.012,.035);
+      add('dark',x,floorY+rise+.006,z-step*.40,stair.x1-stair.x0,.012,.035);
+      for(const side of [-1,1])add('amber',x+side*(stair.x1-stair.x0)*.41,
+          floorY+rise+.005,z,.054,.009,step-.012);
       if(i%3===0)add('rail',stair.x0+.06,floorY+rise+.5,z,.035,1,.035);
     }
     const slope=Math.atan2(storey,stair.z1-stair.z0);
@@ -5117,8 +5195,10 @@ function buildInterior(layout) {
           const x=left+(seat+.5)*place;
           chairShells.push([x,y+.44,z+.025,place*.39,.072,.195,0]);
           chairShells.push([x,y+.72,z+.219,place*.40,.268,.058,.12]);
-          add('steel',x,y+.21,z+.095,.064,.42,.121);
-          add('steel',x,y+.22,z+.255,.091,.022,.14);
+          // APJ footage shows pale uprights with dark back panels on the seating banks.
+          add('rib',x,y+.22,z+.095,.069,.43,.127);
+          add('graphite',x,y+.048,z+.109,.139,.055,.262);
+          add('lectureJoint',x,y+.74,z+.283,place*.83,.44,.038);
           for(const edge of [-1,1])add('deskOak',x+edge*place*.46,y+.59,z+.015,.047,.051,.35);
         }
       }
@@ -5196,7 +5276,17 @@ function buildInterior(layout) {
         roughness:.22,metalness:.08,depthWrite:false}));
     guard.position.set(counterX,1.43,counterZ-.34);group.add(guard);
     add('lamp',counterX,1.762,counterZ-.21,counterWidth-.25,.023,.089);
-    for(let i=0;i<12;i++)add('trim',counterX+(i-5.5)*counterWidth/12,.65,counterZ-.366,.025,.81,.028);
+    // The counter reference shows a long glazed opening on a dark
+    // granite base, with metal frames separating the displays.
+    const h=1.35,front=counterZ-.383;
+    add('canteenStone',counterX,floorY+.46,front,counterWidth,.88,.063);
+    for(let i=0;i<4;i++){
+      const x=counterX+(i-1.5)*counterWidth/4;
+      add('steel',x,h+.28,front,counterWidth/4-.036,.031,.043);
+      add('steel',x-counterWidth/8,h,front,.028,.57,.041);
+    }
+    add('steel',counterX+counterWidth/2,h,front,.028,.57,.041);
+    add('graphite',counterX,floorY+.19,front-.033,counterWidth,.121,.05);
     const coolerX=half-1.14;
     solid('labBlue',coolerX,floorY,depth-.55,1.14,2.08,.83);
     add('graphite',coolerX,floorY+.99,depth-.986,1.023,1.72,.048);
@@ -5330,6 +5420,16 @@ function buildInterior(layout) {
       add('labBlue',x,floorY+1.55,z,.068,.167,1.36);
       add('graphite',x-.19,floorY+1.08,z,.28,.43,.42);
       add('glassLite',x-.334,floorY+1.16,z,.02,.09,.22);
+      // The fluid-mechanics reference shows a white return line above the
+      // pump and a compact gauge board. Keep both within the rig's envelope.
+      for(const side of [-1,1]){
+        add('ivory',x-.14,floorY+1.43,z+side*.53,.073,1.04,.073);
+        add('ivory',x-.14,floorY+1.959,z+side*.50,.076,.076,.129);
+      }
+      add('ivory',x-.14,floorY+1.959,z,.071,.071,1.00);
+      add('steel',x-.29,floorY+1.45,z+.28,.082,.32,.24);
+      add('paper',x-.333,floorY+1.51,z+.28,.014,.125,.139);
+      for(const side of [-1,1])add('dark',x-.345,floorY+1.375,z+.28+side*.064,.018,.027,.027);
     }
     const board=Math.min(4.62,half*1.19);
     add('green',0,1.93,depth-.087,board,1.36,.17);
@@ -5578,10 +5678,15 @@ function buildInterior(layout) {
       const windowSide=half-1.06;
       for(const z of [4.31,7.24]){
         solids.push({x0:windowSide-.89,x1:windowSide+.89,z0:z-.46,z1:z+.46,low:y,high:y+1.35});
-        add('gymBlack',windowSide,y+.09,z,1.70,.14,.82);
-        add('graphite',windowSide+.72,y+.18,z,.30,.18,.84);
-        for(const dz of [-.35,.35])add('steel',windowSide+.70,y+.66,z+dz,.06,1.12,.06);
-        add('gymBlack',windowSide+.70,y+1.22,z,.28,.14,.80);
+        add('gymBlack',windowSide,y+.115,z,1.70,.147,.82);
+        add('rail',windowSide-.12,y+.197,z,1.34,.031,.64);
+        add('graphite',windowSide+.72,y+.21,z,.30,.18,.84);
+        for(const dz of [-.35,.35]){
+          add('steel',windowSide+.65,y+.67,z+dz,.06,1.12,.06);
+          add('gymBlack',windowSide+.35,y+1.04,z+dz,.64,.048,.07);
+        }
+        add('gymBlack',windowSide+.63,y+1.23,z,.28,.16,.76);
+        add('labBlue',windowSide+.53,y+1.318,z,.108,.021,.39);
       }
       for(const z of [4.31,5.79,7.27,8.75]){
         const x=half-.055;
@@ -5589,7 +5694,10 @@ function buildInterior(layout) {
         add('glassLite',x-.033,y+1.94,z,.038,1.45,1.35);
         for(const offset of [-.68,0,.68])add('steel',x-.061,y+1.94,z+offset,.067,1.51,.032);
         add('steel',x-.075,y+1.14,z,.163,.075,1.46);
+        add('frosted',x-.081,y+1.44,z,.016,.43,1.34);
       }
+      // The saved gym view has white piers between tall window bays.
+      for(const z of [5.08,8.01])solid('ceiling',half-.16,y,z,.30,storey-.17,.22);
       // Open 2-Tier Dumbbell Rack
       solids.push({x0:-1.94,x1:-1.30,z0:6.92,z1:8.32,low:y,high:y+.88});
       for(const lz of [-.56,.56])add('metal',-1.62,y+.40,7.62+lz,.46,.80,.06);
@@ -5699,8 +5807,9 @@ function buildInterior(layout) {
       }
     }
     const electronics=layout.furnishing==='electronics';
-    if(type==='library'||type==='auditorium'||type==='canteen'||electronics){
-      const start=type==='library'||electronics?(y>1?2.85:partition+.18):partition+.13;
+    const gymCeiling=y>1&&layout.upperType==='gym';
+    if(type==='library'||type==='auditorium'||type==='canteen'||electronics||gymCeiling){
+      const start=type==='library'||electronics?(y>1?2.85:partition+.18):gymCeiling?3.30:partition+.13;
       const ceiling=y+storey-.18;
       for(let x=-half+.65;x<half-.2;x+=.65)add('ceilingGrid',x,ceiling,(depth+start)/2,.012,.014,depth-start);
       for(let z=start;z<depth;z+=.65)add('ceilingGrid',0,ceiling,z,half*2,.014,.014);
@@ -6192,7 +6301,7 @@ function drawFloorPlan(ctx,size,level) {
       const {x0,x1,z0,z1}=l.stair;
       ctx.fillStyle='#747e73';ctx.fillRect(px(x0),py(z1),(x1-x0)*scale,(z1-z0)*scale);
       ctx.strokeStyle='#a4aea3';ctx.lineWidth=1;
-      for(let j=1;j<13;j++){const y=py(z0+(z1-z0)*j/13);ctx.beginPath();ctx.moveTo(px(x0),y);ctx.lineTo(px(x1),y);ctx.stroke()}
+      for(let j=1;j<InteriorLayout.steps;j++){const y=py(z0+(z1-z0)*j/InteriorLayout.steps);ctx.beginPath();ctx.moveTo(px(x0),y);ctx.lineTo(px(x1),y);ctx.stroke()}
       ctx.fillStyle='#fff';ctx.font='bold '+size*.07+'px system-ui';ctx.textAlign='center';
       ctx.fillText(level?'↓':'↑',px((x0+x1)/2),py((z0+z1)/2));
     }
@@ -7862,6 +7971,7 @@ function updateNearby(){
 }
 
 // ---------- real gates and entrances (OSM barrier=gate / entrance=*): pillars + open iron gates, doorways with frame and canopy
+let animateGateWater=()=>{};
 addResidentialFrontages();
 {const insideAny=(x,y)=>BLOCK.some(([b,r])=>x>=b[0]&&x<=b[1]&&y>=b[2]&&y<=b[3]&&inPoly(x,y,r));
  const entryStone=new THREE.MeshStandardMaterial(mapped('stone',1.5,2,.35));
@@ -7895,7 +8005,7 @@ addResidentialFrontages();
     obstacles.push([x+dx*side*(W/2-.1)+nx*inn*W/4,y+dy*side*(W/2-.1)+ny*inn*W/4,.065,nx*W/4,ny*W/4]);
    }
    for(const s of[-1,1]){const lx=x+dx*s*(W/2-.1)+nx*inn*W/4,ly=y+dy*s*(W/2-.1)+ny*inn*W/4,m=add(new THREE.PlaneGeometry(W/2,2.1),gateM,lx,1.1,-ly,ry+Math.PI/2)}
-   if(G.name==='NSUT Main Gate')addMainGate(G);
+   if(G.name==='NSUT Main Gate')animateGateWater=addMainGate(G);
    else if(big){add(new THREE.BoxGeometry(W+2*ps,1.1,ps*.9),pilM,x,ph+.55,-y,ry);const sm=sign(G.name);
     for(const s of[-1,1]){const m=add(new THREE.PlaneGeometry(Math.min(W,8),1.02),sm,x+nx*s*(ps*.45+.02),ph+.55,-(y+ny*s*(ps*.45+.02)),ry+(s>0?0:Math.PI));m.rotation.y=Math.atan2(nx*s,-ny*s)}}
    continue}
@@ -9528,7 +9638,7 @@ requestAnimationFrame(function loop(now){
   GPS.near=false;fixDescription='Waiting for a fresh GPS position.';describeStart();
  }
  if(anim.checked&&!AR){dayTime=dayTime>=20?5:dayTime+dt*.6;sl.value=dayTime;setSun()}else dayTime=+sl.value;
- if(!AR){advanceWater(now/1000);moveWalkers(dt);waveFlag(now/1000)}navTick(dt);if(AR)arStep(dt,now/1000);else if(walk){const n=Math.ceil(dt/.05)||1;for(let i=0;i<n;i++)walkStep(dt/n)}else O.update();
+ if(!AR){advanceWater(now/1000);animateGateWater(now/1000);moveWalkers(dt);waveFlag(now/1000)}navTick(dt);if(AR)arStep(dt,now/1000);else if(walk){const n=Math.ceil(dt/.05)||1;for(let i=0;i<n;i++)walkStep(dt/n)}else O.update();
  const c=walk?C.position:O.target,target=sun.target.position;
  target.set(c.x,0,c.z);
  if(!AR){
