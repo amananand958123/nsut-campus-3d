@@ -1316,7 +1316,7 @@ body:has(#dismount:not([hidden])) #portal-cue{display:none!important}
 const InteriorLayout = (() => {
   const profiles = {
     5260165: {name:'Library Block', room:'Stacks & reading hall', upperRoom:'Central Computer Centre & Digital Library', type:'library', levels:2, hasLift:true},
-    12821731: {name:'Block 4', room:'Electronics lab study', upperRoom:'VLSI & seminar lab', type:'classroom', furnishing:'electronics', levels:2, hasLift:true},
+    12821731: {name:'Block 4', room:'Electronics lab preview', upperRoom:'VLSI lab preview', type:'classroom', furnishing:'electronics', upperType:'vlsi', levels:2, hasLift:true},
     12821733: {name:'Connecting Block', room:'Classroom 110', upperRoom:'Mini Auditorium', type:'classroom', upperType:'mini-auditorium', levels:2, hasLift:true},
     12821732: {name:'Block 5', room:'Computer lab study', upperRoom:'Indoor Sports & Gym', type:'classroom', furnishing:'computer', upperType:'gym', levels:2, hasLift:true},
     12824489: {name:'Block 6', room:'Robotics lab study', upperRoom:'Engineering Drawing & CAD hall', type:'classroom', furnishing:'robotics', levels:2, hasLift:true},
@@ -2548,7 +2548,8 @@ function addReferenceEntrances() {
     for(const x of [-1.92,-.43,.91,1.97])
       boxAt(light,x,eave-.021,frontZ-.43,.113,.016,.082);
 
-    const roofHalfX=width/2+.80,roofHalfZ=depth/2+.78,ridgeHalf=1.48,crest=eave+.68;
+    const [sideOverhang,endOverhang]=cafe.roofOverhang;
+    const roofHalfX=width/2+sideOverhang,roofHalfZ=depth/2+endOverhang,ridgeHalf=1.48,crest=eave+.68;
     boxAt(soffit,0,eave,centerZ,roofHalfX*2,.09,roofHalfZ*2);
     const corners=[[-roofHalfX,eave+.055,centerZ-roofHalfZ],
       [roofHalfX,eave+.055,centerZ-roofHalfZ],[roofHalfX,eave+.055,centerZ+roofHalfZ],
@@ -3277,7 +3278,8 @@ function addMainGate(gate){
 </script>
 <script>// The eye camera remains the position used by walking, navigation and the minimap.
 function createPlayerView(eye) {
-  const camera = new THREE.PerspectiveCamera(56, eye.aspect, .12, eye.far);
+  const fov=typeof walkingFov==='function'?walkingFov(eye.aspect,56):56;
+  const camera = new THREE.PerspectiveCamera(fov, eye.aspect, .12, eye.far);
   const avatar = new THREE.Group();
   avatar.visible = false;
   S.add(avatar);
@@ -3454,7 +3456,9 @@ function createPlayerView(eye) {
     limb.ankle.name='ankle '+limb.side;
   }
   const stepPose=[{z:0,y:0},{z:0,y:0}];
-  function plantFeet(stride,running,steady){
+  function plantFeet(stride,running,steady,elevation){
+    const sampleGround=typeof groundSurface==='function'&&typeof approachSurface==='function';
+    const cos=Math.cos(heading),sin=Math.sin(heading);
     // Keep a planted sole stationary while the body moves over it. Toe-off
     // and the swing phase occupy the rest of the distance cycle.
     const length=2*Math.PI/(3.95-running*.89);
@@ -3467,6 +3471,13 @@ function createPlayerView(eye) {
       // The first and last derivatives match the planted trajectory.
       pose.z=stride*length*(t-support*.5-swing);
       pose.y=.079+stride*Math.sin(u*Math.PI)**1.34*(.156+.156*running);
+      if(sampleGround&&stride>0){
+        const side=limbs[i].side*.088;
+        const x=avatar.position.x+pose.z*sin+side*cos;
+        const y=-avatar.position.z-pose.z*cos+side*sin;
+        const height=approachSurface(x,y,elevation)||groundSurface(x,y);
+        pose.y+=THREE.MathUtils.clamp(height-avatar.position.y,-.15,.19)*stride;
+      }
       const reachY=pose.y+Math.sqrt(Math.max(.1,.836*.836-pose.z*pose.z));
       pelvis=Math.min(pelvis,reachY);
     }
@@ -3495,7 +3506,9 @@ function createPlayerView(eye) {
     tracking = true;
     previous.copy(eye.position);
     speed = reset ? 0 : THREE.MathUtils.lerp(speed,distance/Math.max(dt,.001),ease(dt,12));
-    const walking = Math.min(1,speed/2.4), running = THREE.MathUtils.smoothstep(speed,2.5,6.2);
+    // At a steady walking pace the stance foot moves back at the same speed
+    // as the body moves forward. Fade the stride only near a standstill.
+    const walking = THREE.MathUtils.smoothstep(speed,.15,1.10), running = THREE.MathUtils.smoothstep(speed,2.5,6.2);
     age += dt;
     phase += reset ? 0 : distance*(3.95-running*.89);
     const headingTarget = speed>.20&&!reset&&distance>.0001?Math.atan2(-dx,-dz):heading;
@@ -3521,7 +3534,7 @@ function createPlayerView(eye) {
       elbow.rotation.x = .12+(.15+.48*running)*stride+Math.max(0,step)*.19*stride;
     }
 
-    if(!ride&&!seat)plantFeet(stride,running,steady);
+    if(!ride&&!seat)plantFeet(stride,running,steady,elevation);
     else{
       const cycle=ride==='bike',model=ride?fleet[ride]:null;
       avatar.rotation.y=seat?seat[2]:model.root.rotation.y;
@@ -3567,13 +3580,15 @@ function createPlayerView(eye) {
       -shoulder*Math.sin(yaw)+boom*Math.cos(yaw));
     let allowed = 1;
     const samples=Math.ceil(offset.length()/.17);
+    const nearbyCanopies=canopies.filter(([x,y])=>
+      Math.abs(eye.position.x-x)<12&&Math.abs(-eye.position.z-y)<12);
     for(let i=1;i<=samples;i++){
       const f=i/samples;
       sample.copy(pivot).addScaledVector(offset,f);
       const p=[sample.x,-sample.z],along=adminAlong(p);
       const roof=along<adminPassage.porticoDepth?6.75:adminPassage.clearance-.18;
       const underRoof=along>-adminPassage.reach&&along<adminLength&&Math.abs(adminAcross(p))<(along<0?adminPassage.span:adminPassage.halfWidth);
-      const ceiling=canopies.some(([x,y,dx,dy,nx,ny,half,d,h])=>{
+      const ceiling=nearbyCanopies.some(([x,y,dx,dy,nx,ny,half,d,h])=>{
         if(sample.y<h-.16||Math.abs(p[0]-x)>6||Math.abs(p[1]-y)>6)return false;
         const v=(p[0]-x)*nx+(p[1]-y)*ny;
         return v>-.1&&v<d+.17&&Math.abs((p[0]-x)*dx+(p[1]-y)*dy)<half+.15;
@@ -3604,6 +3619,7 @@ function createPlayerView(eye) {
     camera.lookAt(facing);
     if(camera.aspect!==eye.aspect){
       camera.aspect = eye.aspect;
+      camera.fov = typeof walkingFov==='function'?walkingFov(eye.aspect,56):56;
       camera.updateProjectionMatrix();
     }
     avatar.visible = true;
@@ -3713,7 +3729,7 @@ const H=f=>{const p=f.properties,m=M[f.id]||{};return m.height||(+p.height)||(+p
 const FL=f=>(M[f.id]&&M[f.id].floors)||Math.max(1,Math.round(H(f)/3.2));
 const NOTBRICK=/^(service|guardhouse|shed|garages|greenhouse|construction|grandstand|barn)$/;
 const RINGS=f=>f.geometry.type==='Polygon'?f.geometry.coordinates:f.geometry.coordinates[0];
-const campusBoundary=[[77.0351816, 28.6083221], [77.0353652, 28.6077763], [77.0353692, 28.6077643], [77.0354186, 28.6076173], [77.0354381, 28.6075594], [77.0356986, 28.606785], [77.0358269, 28.6064036], [77.036462, 28.605982], [77.0399027, 28.6068445], [77.0419302, 28.6073776], [77.0423987, 28.6099758], [77.0424877, 28.610449], [77.042687, 28.6116047], [77.042432, 28.6116079], [77.0424301, 28.6114464], [77.0421592, 28.6114514], [77.0421586, 28.6116101], [77.0403347, 28.6116371], [77.0393145, 28.6116582], [77.0392993, 28.6122583], [77.0393006, 28.612335], [77.0391966, 28.6123364], [77.0391947, 28.612219], [77.0388454, 28.6122234], [77.0388499, 28.612496], [77.0390249, 28.6124938], [77.0390274, 28.6126496], [77.0393096, 28.6126461], [77.0393106, 28.6127124], [77.0393086, 28.6129231], [77.0393016, 28.6143193], [77.0386441, 28.6143077], [77.038606, 28.6159239], [77.0366726, 28.6159608], [77.0366825, 28.6155057], [77.0365715, 28.6155208], [77.0365447, 28.6143269], [77.0365365, 28.6139596], [77.0365328, 28.6137937], [77.0345181, 28.6138138], [77.034057, 28.6138184], [77.0338311, 28.6138207], [77.0337986, 28.6144028], [77.033205, 28.6144035], [77.0336268, 28.6131747], [77.0350932, 28.6085893], [77.0351816, 28.6083221]].map(P),placeData={"heightBasis": {"351081628": "Estimated from building use", "351081630": "Estimated from building use", "351081631": "Estimated from building use", "351081632": "Estimated from building use", "351081634": "Estimated from building use", "351081640": "Estimated from building use", "351081641": "Estimated from building use", "351081649": "Estimated from building use", "351081653": "Estimated from building use", "352511730": "Estimated from records and photos", "370679007": "Estimated from building use", "951821835": "OSM height", "952148762": "Estimated from building use", "952148763": "Estimated from building use", "952148764": "Estimated from building use", "952148766": "Estimated from building use", "952148794": "Estimated from building use", "952148795": "Estimated from building use", "952398066": "Estimated from building use", "952398067": "Estimated from OSM levels", "952398069": "Estimated from OSM levels", "952398072": "Estimated from building use", "952398073": "Estimated from OSM levels", "952398078": "Estimated from building use", "952398079": "Estimated from OSM levels", "952398080": "Estimated from OSM levels", "952398088": "Estimated from building use", "952398096": "Estimated from building use", "952398097": "Estimated from building use", "952398106": "Estimated from building use", "952398107": "Estimated from building use", "952787109": "Estimated from building use", "952787114": "Estimated from building use", "984175158": "Estimated from building use", "984175159": "Estimated from building use", "984175160": "Estimated from building use", "984175161": "Estimated from building use", "989260087": "Estimated from building use", "989260092": "Estimated from building use", "1033709092": "Estimated from building use", "1033709093": "Estimated from building use", "1033716971": "Estimated from building use", "1040173019": "Estimated from building use", "1159647801": "Estimated from building use", "1161778657": "Estimated from building use", "1177634915": "Estimated from building use", "1177634916": "Estimated from building use", "1177634917": "Estimated from building use", "1177634920": "Estimated from building use", "1177857403": "Estimated from building use", "1177857404": "Estimated from building use", "1177891787": "Estimated from building use", "1178272974": "Estimated from building use", "1178355675": "Estimated from building use", "1178355676": "Estimated from building use", "1178355677": "Estimated from building use", "1178355678": "Estimated from building use", "1178355679": "Estimated from building use", "1178355680": "Estimated from building use", "1178355681": "Estimated from building use", "1178355683": "Estimated from building use", "1178355685": "Estimated from building use", "1178355686": "Estimated from building use", "1178355687": "Estimated from building use", "1178355688": "Estimated from building use", "1178355689": "Estimated from building use", "1178355690": "Estimated from building use", "1178384227": "Estimated from building use", "1178384228": "Estimated from building use", "1179782163": "Estimated from building use", "1180003054": "Estimated from building use", "1180382083": "Estimated from building use", "1184939747": "Estimated from building use", "1184939748": "Estimated from building use", "5260165": "Estimated from photos", "12821731": "Estimated from published floor count", "12821732": "Estimated from geotagged photos", "12821733": "Estimated from published floor count", "12824485": "Inferred from similar hostels", "12824486": "Inferred from similar hostels", "12824487": "Inferred from similar hostels", "12824488": "Inferred from similar hostels", "12824489": "Estimated from geotagged photos", "12824490": "Estimated from building use", "12829797": "Estimated from building use", "15484610": "Estimated from building use"}, "gateWall": [[77.0350932, 28.6085893], [77.0351256, 28.6085965], [77.0351528, 28.6085984], [77.0351785, 28.6085949], [77.0352005, 28.6085865], [77.0352178, 28.6085711], [77.0352298, 28.6085506]], "admin": {"id": 352511730, "front": [77.036837, 28.6097691], "rear": [77.037164, 28.6098542], "halfWidth": 4.7, "clearance": 4.18, "porticoDepth": 8.6, "porticoClearance": 7.77, "reach": 5.6, "span": 9.35, "stairHalf": 5.86, "stairBase": -8.85, "stairTop": -5.95, "rise": 0.84, "steps": 7, "floor": 0.09, "descentStart": 12}, "wings": [{"type": "Polygon", "coordinates": [[[77.0371647722654, 28.60981036426986], [77.037168, 28.6098022], [77.0371807, 28.6098052], [77.0372029, 28.6097684], [77.0372046, 28.6097615], [77.0372045, 28.6097547], [77.0372029, 28.6097514], [77.0372006, 28.609748], [77.0371967, 28.6097451], [77.0371931, 28.6097433], [77.0371885, 28.6097418], [77.0371842, 28.6097415], [77.0371797, 28.609742], [77.0371728, 28.6097433], [77.0371651, 28.6097455], [77.0371862, 28.6096846], [77.0371394, 28.6096731], [77.0371567, 28.6096183], [77.0370482, 28.6095911], [77.0369396, 28.6095639], [77.0369077, 28.609614], [77.0368796, 28.6096631], [77.0368563, 28.6097155], [77.03685149793597, 28.60972883630217], [77.0371647722654, 28.60981036426986]]]}, {"type": "Polygon", "coordinates": [[[77.0369056, 28.6100389], [77.0370126, 28.6100634], [77.0370321, 28.61001], [77.0370747, 28.6100222], [77.037101, 28.6099568], [77.0371028, 28.6099633], [77.0371036, 28.6099667], [77.0371051, 28.6099699], [77.0371071, 28.6099726], [77.0371106, 28.6099757], [77.0371141, 28.6099774], [77.0371187, 28.6099786], [77.0371248, 28.6099784], [77.0371312, 28.6099775], [77.0371362, 28.609975], [77.0371384, 28.6099717], [77.0371398, 28.6099684], [77.0371467, 28.6099042], [77.0371353, 28.6099015], [77.0371377, 28.6098946], [77.0371491, 28.6098967], [77.0371498520857, 28.609894554789097], [77.03682531612779, 28.60981009604286], [77.0368199, 28.6098291], [77.0368064, 28.6098904], [77.0367992, 28.6099519], [77.0367986, 28.6100143], [77.0369056, 28.6100389]]]}], "cafe": {"host": 370679007, "origin": [77.0366129, 28.61015895], "tangent": [-0.2746086785168301, 0.9615560689233054], "width": 4.8, "depth": 3.28, "front": -6.7, "eave": 2.86}, "cafeBody": {"type": "Polygon", "coordinates": [[[77.0365537211165, 28.610121691531518], [77.03654023329925, 28.6101631528065], [77.03657250594972, 28.610171244043162], [77.03658599376698, 28.610129782768183], [77.0365537211165, 28.610121691531518]]]}, "cafeRoof": {"type": "Polygon", "coordinates": [[[77.03654992531568, 28.610115695044243], [77.03653340273955, 28.61016648510609], [77.03657630175054, 28.61017724053044], [77.03659282432668, 28.610126450468588], [77.03654992531568, 28.610115695044243]]]}, "places": {"Nescafé": {"center": [77.0365631135331, 28.61014646778734], "approach": [77.0365282109111, 28.61012650645926], "note": "Freestanding kiosk beside Admin. Placement is photo-estimated."}, "Central Fountain": {"center": [77.03796937705673, 28.610058120733022], "approach": [77.0379046046719, 28.610041501976283], "note": "Circular fountain on the Admin–Library promenade."}}};
+const campusBoundary=[[77.0351816, 28.6083221], [77.0353652, 28.6077763], [77.0353692, 28.6077643], [77.0354186, 28.6076173], [77.0354381, 28.6075594], [77.0356986, 28.606785], [77.0358269, 28.6064036], [77.036462, 28.605982], [77.0399027, 28.6068445], [77.0419302, 28.6073776], [77.0423987, 28.6099758], [77.0424877, 28.610449], [77.042687, 28.6116047], [77.042432, 28.6116079], [77.0424301, 28.6114464], [77.0421592, 28.6114514], [77.0421586, 28.6116101], [77.0403347, 28.6116371], [77.0393145, 28.6116582], [77.0392993, 28.6122583], [77.0393006, 28.612335], [77.0391966, 28.6123364], [77.0391947, 28.612219], [77.0388454, 28.6122234], [77.0388499, 28.612496], [77.0390249, 28.6124938], [77.0390274, 28.6126496], [77.0393096, 28.6126461], [77.0393106, 28.6127124], [77.0393086, 28.6129231], [77.0393016, 28.6143193], [77.0386441, 28.6143077], [77.038606, 28.6159239], [77.0366726, 28.6159608], [77.0366825, 28.6155057], [77.0365715, 28.6155208], [77.0365447, 28.6143269], [77.0365365, 28.6139596], [77.0365328, 28.6137937], [77.0345181, 28.6138138], [77.034057, 28.6138184], [77.0338311, 28.6138207], [77.0337986, 28.6144028], [77.033205, 28.6144035], [77.0336268, 28.6131747], [77.0350932, 28.6085893], [77.0351816, 28.6083221]].map(P),placeData={"heightBasis": {"351081628": "Estimated from building use", "351081630": "Estimated from building use", "351081631": "Estimated from building use", "351081632": "Estimated from building use", "351081634": "Estimated from building use", "351081640": "Estimated from building use", "351081641": "Estimated from building use", "351081649": "Estimated from building use", "351081653": "Estimated from building use", "352511730": "Estimated from records and photos", "370679007": "Estimated from building use", "951821835": "OSM height", "952148762": "Estimated from building use", "952148763": "Estimated from building use", "952148764": "Estimated from building use", "952148766": "Estimated from building use", "952148794": "Estimated from building use", "952148795": "Estimated from building use", "952398066": "Estimated from building use", "952398067": "Estimated from OSM levels", "952398069": "Estimated from OSM levels", "952398072": "Estimated from building use", "952398073": "Estimated from OSM levels", "952398078": "Estimated from building use", "952398079": "Estimated from OSM levels", "952398080": "Estimated from OSM levels", "952398088": "Estimated from building use", "952398096": "Estimated from building use", "952398097": "Estimated from building use", "952398106": "Estimated from building use", "952398107": "Estimated from building use", "952787109": "Estimated from building use", "952787114": "Estimated from building use", "984175158": "Estimated from building use", "984175159": "Estimated from building use", "984175160": "Estimated from building use", "984175161": "Estimated from building use", "989260087": "Estimated from building use", "989260092": "Estimated from building use", "1033709092": "Estimated from building use", "1033709093": "Estimated from building use", "1033716971": "Estimated from building use", "1040173019": "Estimated from building use", "1159647801": "Estimated from building use", "1161778657": "Estimated from building use", "1177634915": "Estimated from building use", "1177634916": "Estimated from building use", "1177634917": "Estimated from building use", "1177634920": "Estimated from building use", "1177857403": "Estimated from building use", "1177857404": "Estimated from building use", "1177891787": "Estimated from building use", "1178272974": "Estimated from building use", "1178355675": "Estimated from building use", "1178355676": "Estimated from building use", "1178355677": "Estimated from building use", "1178355678": "Estimated from building use", "1178355679": "Estimated from building use", "1178355680": "Estimated from building use", "1178355681": "Estimated from building use", "1178355683": "Estimated from building use", "1178355685": "Estimated from building use", "1178355686": "Estimated from building use", "1178355687": "Estimated from building use", "1178355688": "Estimated from building use", "1178355689": "Estimated from building use", "1178355690": "Estimated from building use", "1178384227": "Estimated from building use", "1178384228": "Estimated from building use", "1179782163": "Estimated from building use", "1180003054": "Estimated from building use", "1180382083": "Estimated from building use", "1184939747": "Estimated from building use", "1184939748": "Estimated from building use", "5260165": "Estimated from photos", "12821731": "Estimated from published floor count", "12821732": "Estimated from geotagged photos", "12821733": "Estimated from published floor count", "12824485": "Inferred from similar hostels", "12824486": "Inferred from similar hostels", "12824487": "Inferred from similar hostels", "12824488": "Inferred from similar hostels", "12824489": "Estimated from geotagged photos", "12824490": "Estimated from building use", "12829797": "Estimated from building use", "15484610": "Estimated from building use"}, "gateWall": [[77.0350932, 28.6085893], [77.0351256, 28.6085965], [77.0351528, 28.6085984], [77.0351785, 28.6085949], [77.0352005, 28.6085865], [77.0352178, 28.6085711], [77.0352298, 28.6085506]], "admin": {"id": 352511730, "front": [77.036837, 28.6097691], "rear": [77.037164, 28.6098542], "halfWidth": 4.7, "clearance": 4.18, "porticoDepth": 8.6, "porticoClearance": 7.77, "reach": 5.6, "span": 9.35, "stairHalf": 5.86, "stairBase": -8.85, "stairTop": -5.95, "rise": 0.84, "steps": 7, "floor": 0.09, "descentStart": 12}, "wings": [{"type": "Polygon", "coordinates": [[[77.0371647722654, 28.60981036426986], [77.037168, 28.6098022], [77.0371807, 28.6098052], [77.0372029, 28.6097684], [77.0372046, 28.6097615], [77.0372045, 28.6097547], [77.0372029, 28.6097514], [77.0372006, 28.609748], [77.0371967, 28.6097451], [77.0371931, 28.6097433], [77.0371885, 28.6097418], [77.0371842, 28.6097415], [77.0371797, 28.609742], [77.0371728, 28.6097433], [77.0371651, 28.6097455], [77.0371862, 28.6096846], [77.0371394, 28.6096731], [77.0371567, 28.6096183], [77.0370482, 28.6095911], [77.0369396, 28.6095639], [77.0369077, 28.609614], [77.0368796, 28.6096631], [77.0368563, 28.6097155], [77.03685149793597, 28.60972883630217], [77.0371647722654, 28.60981036426986]]]}, {"type": "Polygon", "coordinates": [[[77.0369056, 28.6100389], [77.0370126, 28.6100634], [77.0370321, 28.61001], [77.0370747, 28.6100222], [77.037101, 28.6099568], [77.0371028, 28.6099633], [77.0371036, 28.6099667], [77.0371051, 28.6099699], [77.0371071, 28.6099726], [77.0371106, 28.6099757], [77.0371141, 28.6099774], [77.0371187, 28.6099786], [77.0371248, 28.6099784], [77.0371312, 28.6099775], [77.0371362, 28.609975], [77.0371384, 28.6099717], [77.0371398, 28.6099684], [77.0371467, 28.6099042], [77.0371353, 28.6099015], [77.0371377, 28.6098946], [77.0371491, 28.6098967], [77.0371498520857, 28.609894554789097], [77.03682531612779, 28.60981009604286], [77.0368199, 28.6098291], [77.0368064, 28.6098904], [77.0367992, 28.6099519], [77.0367986, 28.6100143], [77.0369056, 28.6100389]]]}], "cafe": {"host": 370679007, "origin": [77.0366129, 28.61015895], "tangent": [-0.2746086785168301, 0.9615560689233054], "width": 4.8, "depth": 3.28, "front": -6.7, "eave": 2.86, "roofOverhang": [0.8, 0.78]}, "cafeBody": {"type": "Polygon", "coordinates": [[[77.0365537211165, 28.610121691531518], [77.03654023329925, 28.6101631528065], [77.03657250594972, 28.610171244043162], [77.03658599376698, 28.610129782768183], [77.0365537211165, 28.610121691531518]]]}, "cafeRoof": {"type": "Polygon", "coordinates": [[[77.03654829449233, 28.610112857183474], [77.036530310736, 28.61016813888345], [77.03657793257389, 28.61018007839121], [77.03659591633023, 28.610124796691235], [77.03654829449233, 28.610112857183474]]]}, "places": {"Nescafé": {"center": [77.0365631135331, 28.61014646778734], "approach": [77.0365282109111, 28.61012650645926], "note": "Freestanding kiosk beside Admin. Placement is photo-estimated."}, "Central Fountain": {"center": [77.03796937705673, 28.610058120733022], "approach": [77.0379046046719, 28.610041501976283], "note": "Circular fountain on the Admin–Library promenade."}}};
 const col=new THREE.Color();let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const inPoly=(x,y,rings)=>{let c=false;for(const r of rings)for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!=(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
 const area=r=>{let s=0;for(let i=0,j=r.length-1;i<r.length;j=i++)s+=(r[j][0]+r[i][0])*(r[j][1]-r[i][1]);return Math.abs(s/2)};
@@ -3773,7 +3789,18 @@ document.body.appendChild(R.domElement);
 const S=new THREE.Scene();S.fog=new THREE.Fog('#c9d6e0',55,1750);
 const C=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.5,9000);C.position.set(-380,320,420);
 const O=new THREE.OrbitControls(C,R.domElement);O.target.set(0,0,40);O.maxPolarAngle=Math.PI/2.05;O.enableDamping=true;
-addEventListener('resize',()=>{C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
+function walkingFov(aspect,base=50){
+ // Preserve more horizontal context on narrow screens while limiting the
+ // vertical field of view for unusually tall windows.
+ const scale=Math.max(1,.65/aspect);
+ return Math.min(72,Math.atan(Math.tan(base*Math.PI/360)*scale)*360/Math.PI);
+}
+addEventListener('resize',()=>{
+ C.aspect=innerWidth/innerHeight;
+ if(walk&&!AR)C.fov=walkingFov(C.aspect);
+ C.updateProjectionMatrix();
+ R.setSize(innerWidth,innerHeight);
+});
 const hemi=new THREE.HemisphereLight('#dbe8f5','#998975',.5);S.add(hemi);
 const sun=new THREE.DirectionalLight('#fff3dd',2.2);sun.castShadow=true;
 const mobile=matchMedia("(pointer:coarse)").matches;
@@ -5099,7 +5126,10 @@ function buildInterior(layout) {
         const outerWidth=.48;
         add('granite',side*(half-outerWidth/2),(floorY+y)/2,(rowEdge+rowEnd)/2,outerWidth,riser,rowEnd-rowEdge);
         add('ivory',side*aisle,(floorY+y)/2+.005,(rowEdge+rowEnd)/2,aisleHalf*2,riser+.01,rowEnd-rowEdge);
-        add('amber',side*aisle,y+.011,rowEdge+.035,aisleHalf*2,.009,.052);
+        // Reference views show a contrasting edge on each pale stair tread.
+        add('steel',side*aisle,y+.011,rowEdge+.035,aisleHalf*2-.007,.009,.038);
+        if(row>0)add('granite',side*aisle,y-layout.theatre.riser*.5,rowEdge+.006,
+          aisleHalf*2-.009,layout.theatre.riser-.014,.015);
         if(row%2===1)add('lamp',side*(aisle+aisleHalf-.048),y+.027,rowEdge+.075,.047,.012,.105);
       }
     }
@@ -5455,7 +5485,8 @@ function buildInterior(layout) {
   }
   if(upper) {
     const y=floorY+storey;
-    for(const x of (type==='library'?[-half+1.23]:[-half+1.23,half-1.13])) {
+    const vlsi=layout.upperType==='vlsi';
+    for(const x of (vlsi?[]:type==='library'?[-half+1.23]:[-half+1.23,half-1.13])) {
       table(x,depth-1.24,y,1.24,.64);
       add('paper',x-.24,y+.788,depth-1.39,.24,.024,.31);
       add('burgundy',x+.34,y+.823,depth-1.15,.18,.083,.28);
@@ -5475,6 +5506,30 @@ function buildInterior(layout) {
         add('burgundy',x+.04,y+1.41,zz+.12,.14,.105,.056);
       }
       add('labYellow',x-.57,y+.004,z,.044,.006,length+.16);
+    }
+    if(vlsi){
+      // ECE's Room 4015 photograph shows parallel timber computer benches.
+      // Keep this reference layout inside the existing illustrative shell.
+      const center=depth-3.08,width=.84,length=3.94;
+      for(const x of [-half+3.05,half-2.98,half-1.04]){
+        table(x,center,y,width,length,false);
+        add('deskOak',x,y+.43,center+.10,.07,.56,length-.24);
+        for(const z of [center-1.43,center-.48,center+.48,center+1.43]){
+          add('graphite',x-.08,y+.965,z,.052,.342,.53);
+          add('dark',x-.114,y+.970,z,.018,.269,.450);
+          add('labBlue',x-.126,y+.838,z+.177,.007,.014,.026);
+          add('steel',x-.016,y+.797,z,.258,.032,.223);
+          add('graphite',x-.272,y+.796,z,.136,.021,.31);
+          const seatX=x-.70;
+          solids.push({x0:seatX-.205,x1:seatX+.205,z0:z-.215,z1:z+.215,low:y,high:y+.90});
+          add('birch',seatX,y+.47,z,.39,.072,.39);
+          add('birch',seatX-.16,y+.675,z,.078,.393,.405);
+          add('steel',seatX,y+.260,z,.049,.405,.049);
+          for(const dz of [-.145,.145])add('graphite',seatX,y+.075,z+dz,.303,.07,.080);
+        }
+      }
+      add('panel',0,y+1.84,depth-.042,2.16,.92,.07);
+      label('VLSI Design Lab','Furnishings based on Room 4015',0,y+1.85,depth-.095,2.11,.64,Math.PI);
     }
     if(layout.upperType==='mini-auditorium'){
       solids.push({x0:-.58,x1:2.88,z0:2.80,z1:3.10,low:y,high:y+2.60});
@@ -5593,7 +5648,7 @@ function buildInterior(layout) {
         add('white',2.55,y+.90,sz+.42,.36,.24,.20);
       }
     }
-    label(layout.upperRoom,'Illustrative layout',.23,y+1.84,depth-.025,2.60,.87,Math.PI);
+    if(!vlsi)label(layout.upperRoom,'Illustrative layout',.23,y+1.84,depth-.025,2.60,.87,Math.PI);
     add('panel',0,y+.46,depth-.014,half*2-.1,.92,.024);
     add('trim',0,y+.91,depth-.027,half*2-.1,.054,.049);
   }
@@ -5651,7 +5706,7 @@ function buildInterior(layout) {
       for(let z=start;z<depth;z+=.65)add('ceilingGrid',0,ceiling,z,half*2,.014,.014);
       for(const x of [-half*.54,half*.54])for(let z=start+.36;z<depth-.25;z+=1.95)
         add('lamp',x,ceiling-.019,z,.57,.040,electronics?.27:.57);
-      if(electronics){
+      if(electronics&&!(y>1&&layout.upperType==='vlsi')){
         const fanZ=start+(depth-start)*.60,fanY=ceiling-.28;
         add('ceiling',0,fanY+.12,fanZ,.062,.27,.062);
         add('ivory',0,fanY,fanZ,.20,.105,.20);
@@ -7008,7 +7063,7 @@ function stepWalker(w,i,dt){
     if(walk&&!activeInterior){
       const ax=px-C.position.x,ay=py+C.position.z;
       const next=(x-C.position.x)**2+(y+C.position.z)**2;
-      if(next<(ride==='cart'?1.37:ride?1.04:.68)**2&&next<ax*ax+ay*ay)continue;
+      if(next<(ride==='cart'?1.49:ride?1.25:.68)**2&&next<ax*ax+ay*ay)continue;
     }
     w.side=side;w.d=d;w.px=x;w.py=y;moved=dist*fraction;
     break;
@@ -7618,7 +7673,7 @@ function setWalk(on,x,y,bearing){onFoot();stopMotion();resetInterior();ghost=fal
     }
    }
   }
-  footHeight=approachSurface(x,y);C.position.set(x,EYE+footHeight,-y);yaw=-bearing*Math.PI/180;pitch=0;C.near=.1;setShadowBox(58);tip.style.display='block';clearTimeout(tipTimer);tipTimer=setTimeout(()=>tip.style.display='none',2400)}
+  footHeight=approachSurface(x,y);C.position.set(x,EYE+footHeight,-y);yaw=-bearing*Math.PI/180;pitch=0;C.fov=walkingFov(C.aspect);C.near=.1;setShadowBox(58);tip.style.display='block';clearTimeout(tipTimer);tipTimer=setTimeout(()=>tip.style.display='none',2400)}
  else{if(document.pointerLockElement)document.exitPointerLock();const p=C.position.clone();C.fov=50;C.near=.5;O.target.set(p.x,0,p.z);C.position.set(p.x-120,110,p.z+120);setShadowBox(800);tip.style.display='none'}
  C.updateProjectionMatrix()}
 // default spawn: on the paved path between the Admin block and the Library, looking ENE (Wikimedia photo viewpoint)
@@ -7925,18 +7980,50 @@ const NAMED=namedBuildings.map(([name,f])=>{
 const destinations=[...new Set(NAMED.map(([name])=>name).concat(GATES.filter(g=>g.name).map(g=>g.name),Object.keys(placeData.places)))];
 document.getElementById('gl').replaceChildren(...destinations.map(name=>new Option(name,name)));
 const escapeText=value=>String(value).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+// Explore frames the landmark. Directions uses the separate walk-up point.
+function lookFrom(point,focus,height){
+ setWalk(true,...point,0);
+ const dx=focus[0]-C.position.x,dy=focus[1]+C.position.z;
+ yaw=-Math.atan2(dx,dy);
+ pitch=Math.atan2(height-C.position.y,Math.hypot(dx,dy));
+}
 function goTo(name){
  const place=Object.hasOwn(placeData.places,name)?placeData.places[name]:null;
  if(place){
-  const [x,y]=P(place.approach),[tx,ty]=P(place.center);
-  setWalk(true,x,y,Math.atan2(tx-x,ty-y)*180/Math.PI);return;
+  if(name==='Nescafé'){
+   const cafe=placeData.cafe,[x,y]=P(cafe.origin),[tx,ty]=cafe.tangent;
+   const at=(u,offset)=>[x+tx*u+ty*(cafe.front+offset),y+ty*u-tx*(cafe.front+offset)];
+   const preview=at(-5,-8);
+   if(canSpawn(...preview)){
+    lookFrom(preview,at(.10,.96),1.9);
+    return;
+   }
+  }
+  lookFrom(P(place.approach),P(place.center),EYE);
+  return;
  }
- const g=GATES.find(g=>g.name===name);if(g){const[x,y]=P(g.c),nx=-g.d[1],ny=g.d[0],s=(nx*-x+ny*-y)>0?-1:1;setWalk(true,x+nx*s*18,y+ny*s*18,Math.atan2(-nx*s,-ny*s)*180/Math.PI);return}
+ const g=GATES.find(g=>g.name===name);
+ if(g){
+  const [x,y]=P(g.c),[dx,dy]=g.d,nx=-dy,ny=dx;
+  if(name==='NSUT Main Gate'){
+   // The paved area across the drive gives room to see the curved wall.
+   const view=(across,back)=>[x-dx*across+nx*back,y-dy*across+ny*back];
+   const preview=view(-5,30);
+   if(canSpawn(...preview)){
+    lookFrom(preview,view(C.aspect<.8?-12.4:-10.4,3),2.2);
+    return;
+   }
+  }
+  const side=nx*-x+ny*-y>0?-1:1;
+  lookFrom([x+nx*side*18,y+ny*side*18],[x,y],EYE);
+  return;
+ }
  const e=NAMED.find(x=>x[0]===name);if(!e)return;
  if(e[1].id===adminPassage.id){
-  const distance=Math.min(39,Math.max(23.35,adminPassage.reach+19.25/Math.max(.48,C.aspect)));
-  setWalk(true,...adminWorld(0,-distance),Math.atan2(adminDX,adminDY)*180/Math.PI);
-  pitch=Math.atan2(5.01,distance-adminPassage.reach);return;
+  // Start on the central forecourt paving before the bottom step.
+  const narrow=C.aspect<.8;
+  lookFrom(adminWorld(0,narrow?-12:-18),adminWorld(0,1),narrow?3.3:4.8);
+  return;
  }
  if(e[1].id===15484610&&designSlope&&name.endsWith('part 1')){
   const {world,ux,uy}=designSlope;
@@ -8236,13 +8323,18 @@ function findTarget(name){
   .sort((a,b)=>Number(b.main)-Number(a.main))[0];
  if(door){
   const [x,y]=P(door.c),[dx,dy]=door.d;
-  if(isAdminPassageGate(door))return {point:adminOrigin,mapped:true};
+  if(isAdminPassageGate(door))return {
+   point:adminOrigin,mapped:true,note:'Ends at the forecourt passage through Admin Block.'
+  };
   for(const d of [1.35,-1.35]){
    const p=[x-dy*d,y+dx*d];
    if(!blocked(...p)&&!crossesObstacle(p,[x-dy*d*.31,y+dx*d*.31]))return {point:p,face:[x,y],mapped:true,building:true};
   }
  }
- return closestFrontage(sides);
+ const approach=closestFrontage(sides);
+ if(building.id===12824490)approach.note='Approximate Workshop frontage. Check the posted bay name before entering.';
+ if(building.id===15484610)approach.note='Approximate Design frontage. Check the signed entrance on site.';
+ return approach;
 }
 // A selected place can start on its mapped approach. Never move a raw GPS fix
 // through a wall or snap it across campus to make a route succeed.
@@ -8270,7 +8362,8 @@ function planRoute(start,destination,avoidSteps){
   const pts=points.filter((p,i)=>!i||distance(p,points[i-1])>1e-5);
   const accessEdges=new Map(access.filter(([a,b])=>distance(a,b)>.001).map(([a,b])=>[anchorKey(a),anchorKey(b)]));
   const accessPoints=pts.flatMap((p,i)=>i+1<pts.length&&accessEdges.get(anchorKey(p))===anchorKey(pts[i+1])?[i]:[]);
-  return {pts,restricted:accessPoints.length>0,accessPoints,approximate};
+  const restrictionStarts=accessPoints.filter((i,j)=>!j||i>accessPoints[j-1]+1);
+  return {pts,restricted:accessPoints.length>0,accessPoints,restrictionStarts,approximate};
  };
  if(distance(start,target)<.001)return route([start],[],!destination.mapped);
  const end=(destination.mapped||destination.approach)&&startConnector(target,avoidSteps);
@@ -8366,11 +8459,14 @@ function navigate(name,quiet){
  NAV={name,pts,L,t,along,last:performance.now(),arrivalFixes:0,approximate:approximate||target.stairsAhead,allowAR:gpsUsable()&&!GPS.demo&&followGPS};
  showRoute(pts);
  const st=steps(pts,label);
- if(route.restricted){
-  const first=route.accessPoints[0],metres=Math.round(along[first]);
-  st.push([first,metres?'Check campus access at '+metres+' m before continuing.':'Check campus access before starting.']);
-  st.sort(([a],[b])=>a-b);
+ // An initial campus access tag belongs in the route summary. Flag each
+ // later entry into a marked section alongside the regular turns.
+ for(const index of route.restrictionStarts){
+  const metres=Math.round(along[index]);
+  if(metres>0)st.push([index,'After '+metres+' m, check access before continuing.']);
  }
+ st.sort(([a],[b])=>a-b);
+ const accessAtStart=route.restrictionStarts[0]===0;
  NAV.st=st;
  out.innerHTML='<div><b>'+Math.round(L)+' m</b> · about '+Math.max(1,Math.round(L/78))+' min</div>'+
   (from.approximate?'<p>Starting near '+escapeText(originMenu.value)+'.</p>':'')+
@@ -8378,7 +8474,8 @@ function navigate(name,quiet){
   (approximate?'<p>Approximate approach. Verify the entrance on site.</p>':'')+
   (target.stairsAhead?'<p>Ends outside at the foot of the Library stairs. No step-free entrance is verified.</p>':'')+
   (avoidSteps?'<p>Avoids mapped stairs. Accessibility needs on-site verification.</p>':'')+
-  (route.restricted?'<p>OpenStreetMap marks part of this route as private access. Confirm permission at the campus entrance.</p>':'')+
+  (accessAtStart?'<p>OpenStreetMap marks the start as private access. Check permission before entering.</p>':
+   route.restricted?'<p>OpenStreetMap marks private access farther along the route. See the marked steps.</p>':'')+
   '<div id=navnext></div><div><button id=navar>Follow with camera</button> <button id=navend>End route</button></div>'+
   '<details><summary>All '+st.length+' steps</summary><ol>'+st.map(x=>'<li>'+escapeText(x[1])+'</li>').join('')+'</ol></details>';
  document.getElementById('navar').onclick=startAR;document.getElementById('navar').hidden=!NAV.allowAR;
@@ -8633,7 +8730,7 @@ async function startAR(){
 function stopAR(){if(!AR)return;if(AR.stream)AR.stream.getTracks().forEach(t=>t.stop());arv.srcObject=null;arv.style.display='none';
  removeEventListener('deviceorientationabsolute',oriAbs);removeEventListener('deviceorientation',oriRel);
  for(const o of AR.hid)o.visible=true;for(const o of [routeMesh,beacon,trail])if(o)o.visible=Boolean(NAV);S.fog=AR.fog;R.setClearColor(0,1);tags.visible=false;
- C.fov=AR.fov;C.near=AR.near;C.position.copy(AR.position);C.quaternion.copy(AR.orientation);
+ C.fov=walk?walkingFov(C.aspect):AR.fov;C.near=AR.near;C.position.copy(AR.position);C.quaternion.copy(AR.orientation);
  if(walk&&followGPS&&gpsUsable()&&!ride&&!seat&&!activeInterior){
   footHeight=approachSurface(GPS.x,GPS.y);
   C.position.set(GPS.x,EYE+footHeight,-GPS.y);
@@ -8898,6 +8995,24 @@ function hitsProp(x,y,pad=.21){
 function openGround(x,y){
   return !blocked(x,y)&&!bumpsTrunk(x,y)&&!hitsProp(x,y)&&Math.hypot(x-6.78,y+104.85)>4.65;
 }
+function rideClearsPedestrians(kind,x,y,angle,previous=null){
+  if(typeof WALKERS==='undefined')return true;
+  const cart=kind==='cart',width=cart?.64:.29,length=cart?1.01:.88;
+  const clearance=(px,py,cx,cy,yaw)=>{
+    const dx=px-cx,dy=py-cy,sin=Math.sin(yaw),cos=Math.cos(yaw);
+    const across=Math.abs(dx*cos+dy*sin)-width;
+    const along=Math.abs(dy*cos-dx*sin)-length;
+    if(across<0&&along<0)return Math.max(across,along);
+    return Math.hypot(Math.max(0,across),Math.max(0,along));
+  };
+  return !WALKERS.some(({px,py})=>{
+    if(Math.abs(px-x)>1.7||Math.abs(py-y)>1.7)return false;
+    const next=clearance(px,py,x,y,angle);
+    // A pedestrian can approach a stopped vehicle. Allow a move that
+    // increases the gap so the driver can back out.
+    return next<.32&&(!previous||next<=clearance(px,py,...previous));
+  });
+}
 function fitsRide(kind,x,y,angle){
   const cart=kind==='cart',sin=Math.sin(angle),cos=Math.cos(angle);
   const width=cart?.64:.29,length=cart?1.01:.88;
@@ -8984,7 +9099,8 @@ transport.onchange=()=>{
     if(!seat){progressLabel.textContent='No accessible bench nearby.';return}
     C.position.set(seat[0],1.21,-seat[1]);yaw=seat[2];pitch=0;
   }else{
-    if(!fitsRide(next,C.position.x,-C.position.z,yaw)){
+    if(!fitsRide(next,C.position.x,-C.position.z,yaw)||
+       !rideClearsPedestrians(next,C.position.x,-C.position.z,yaw)){
       progressLabel.textContent='Too close to an obstacle. Move onto a clear path.';return;
     }
     ride=next;fleet[ride].steer=0;fleet[ride].root.rotation.y=yaw;
@@ -9021,7 +9137,10 @@ function drive(dt,forward,steer,fast){
     const x=C.position.x,y=-C.position.z,heading=direction+rotation/n;
     const angle=(direction+heading)/2;
     const u=x-Math.sin(angle)*distance/n,v=y+Math.cos(angle)*distance/n;
-    if(!fitsRide(ride,u,v,heading)){velocity=0;break}
+    if(!fitsRide(ride,u,v,heading)||!rideClearsPedestrians(ride,u,v,heading,[x,y,direction])){
+      velocity=0;
+      break;
+    }
     direction=heading;
     C.position.set(u,cart?1.47:1.62,-v);travelled+=distance/n;
   }
