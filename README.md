@@ -8,13 +8,13 @@ Data: © OpenStreetMap contributors (ODbL) · tree canopy © Meta & WRI (CC BY 4
 
 ## Walkable interiors
 
-Use **Explore → Walkable interiors** to choose one of twelve buildings. Tick **Start inside the room** before you choose, or approach the entrance and tap **Go inside**. You can also walk through the glass doors. At the Library, either side staircase leads to the raised entrance. Tap the building name indoors to collapse the controls.
+Use **Explore → Walkable interiors** to choose one of fifteen interior previews. Tick **Start inside the room** before you choose, or approach the entrance and tap **Go inside**. You can also walk through the glass doors. At the Library, either side staircase leads to the raised entrance. Tap the building name indoors to collapse the controls. Raman and Saraswati have sample interiors. The Central Workshop fitting hall opens directly from the menu. The outdoor Workshop approaches remain approximate.
 
 The lecture theatre has two stepped aisles and 125 seats. Eight interiors have an upper level. Use the stairs or approach the lift doors until **Take lift** becomes available. **Floor plan** shows a route to the room or point you choose. **Exit tour** returns you outside. Room layouts, furnishings, teaching slides and the canteen menu are illustrative.
 
 ## Campus landmarks
 
-Choose **NSUT Main Gate** in Explore to arrive from the street. The university name follows the curved wall on the left beside the planted entrance. The covered passage through Admin Block connects the forecourt to the Library promenade. Nescafé and Central Fountain are available in Explore and Directions.
+Choose **NSUT Main Gate** in Explore to arrive from the street. The university name follows the curved wall on the left beside the planted entrance. The covered passage through Admin Block crosses beneath a bridge and connects the forecourt to the Library promenade by steps at both ends. Nescafé and Central Fountain are available in Explore and Directions.
 
 ## Walking controls
 

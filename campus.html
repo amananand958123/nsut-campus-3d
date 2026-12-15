@@ -1315,6 +1315,9 @@ body:has(#dismount:not([hidden])) #portal-cue{display:none!important}
 // Layouts are illustrative. Only the outer footprint and entrance anchor come from OSM.
 const InteriorLayout = (() => {
   const profiles = {
+    12824486: {name:'Raman Hostel',room:'Corridor and mess preview',type:'residence',furnishing:'raman'},
+    12829797: {name:'Saraswati Hostel',room:'Student room preview',type:'residence',furnishing:'saraswati'},
+    12824490: {name:'Central Workshop · fitting hall preview',room:'Fitting hall preview',type:'workshop',previewOnly:true},
     5260165: {name:'Library Block', room:'Stacks & reading hall', upperRoom:'Central Computer Centre & Digital Library', type:'library', levels:2, hasLift:true},
     12821731: {name:'Block 4', room:'Electronics lab preview', upperRoom:'VLSI lab preview', type:'classroom', furnishing:'electronics', upperType:'vlsi', levels:2, hasLift:true},
     12821733: {name:'Connecting Block', room:'Classroom 110', upperRoom:'Mini Auditorium', type:'classroom', upperType:'mini-auditorium', levels:2, hasLift:true},
@@ -1343,11 +1346,20 @@ const InteriorLayout = (() => {
       const q = project(g.c);
       return Math.hypot(p[0]-q[0],p[1]-q[1]) < .08;
     })).sort((a,b)=>Number(b.main)-Number(a.main));
+    // A direct workshop study is fitted to a mapped shell. Its alignment
+    // has no bearing on any outdoor doorway or navigation destination.
+    if(profile.previewOnly){
+      for(let j=1;j<rings[0].length;j++){
+        const a=rings[0][j-1],b=rings[0][j],dx=b[0]-a[0],dy=b[1]-a[1],width=Math.hypot(dx,dy);
+        if(width>=9)doors.push({local:[(a[0]+b[0])/2,(a[1]+b[1])/2],d:[dx/width,dy/width]});
+      }
+    }
     if (!doors.length && profile.door) doors.push(profile.door);
     const sizes = [[5.5,14],[4.5,13],[3.75,11.5],[3,9],[3,7],[2.6,7]];
+    if(profile.furnishing==='saraswati')sizes.push([2.23,8],[2.10,7.5]);
     if(profile.type==='auditorium')sizes.unshift([6.4,17.8],[6.2,16.4]);
     for (const gate of doors) {
-      const [ox,oy] = project(gate.c);
+      const [ox,oy] = gate.local || project(gate.c);
       const length = Math.hypot(...gate.d);
       let nx = -gate.d[1]/length, ny = gate.d[0]/length;
       if (!contains(ox+nx,oy+ny,rings)) {nx=-nx;ny=-ny}
@@ -1363,7 +1375,7 @@ const InteriorLayout = (() => {
         if (!fits || inside(0,-.8) || !inside(0,.55)) continue;
         const upper = profile.levels===2 && half>=3.75;
         const stair = upper ? {x0:-half+.25,x1:-half+2.05,z0:2.65,z1:8.35}:null;
-        const roomDepth = profile.type==='canteen'?6.65:profile.type==='library'?5.18:4.55;
+        const roomDepth = ['canteen','workshop','residence'].includes(profile.type)?6.65:profile.type==='library'?5.18:4.55;
         const partition = profile.type==='auditorium' ? Math.max(2.55,depth*.234) : Math.max(2.45,depth-roomDepth);
         const roomDoor = half>4 ? .65 : .45;
         let theatre=null;
@@ -2164,16 +2176,24 @@ function addReferenceEntrances() {
     }
     boxAt(granite,0,y0/2,a.stairTop/2,a.stairHalf*2,y0,-a.stairTop);
     // Cast shadows and the gallery lights modulate the stone along the full bay.
-    const floor=new THREE.PlaneGeometry(2*halfWidth,adminLength,16,48);
+    const floor=new THREE.PlaneGeometry(2*halfWidth,adminRearStair,16,16);
     const fp=floor.attributes.position,ft=floor.attributes.uv;
     for(let i=0;i<fp.count;i++){
-      const x=fp.getX(i),z=(1-ft.getY(i))*adminLength;
+      const x=fp.getX(i),z=(1-ft.getY(i))*adminRearStair;
       fp.setXYZ(i,x,-z,adminSurface(x,z));
       ft.setXY(i,x/2.05,z/2.05);
     }
     floor.computeVertexNormals();
     const paving=new THREE.Mesh(floor,granite);
     paving.rotation.x=-Math.PI/2;paving.receiveShadow=true;g.add(paving);
+    // The rear flight descends from the covered floor to the promenade.
+    const tread=a.rearFlight/a.rearSteps;
+    for(let i=0;i<a.rearSteps;i++){
+      const height=y0*(a.rearSteps-i)/a.rearSteps;
+      const z=adminRearStair+(i+.5)*tread;
+      boxAt(granite,0,height/2,z,2*halfWidth,height,tread+.002);
+      boxAt(nosing,0,height-.016,z+tread/2-.018,2*halfWidth,.029,.042);
+    }
     // Broad reddish inlays alternate with pale stone in the filmed portico.
     const inlay=redStone.clone();
     inlay.color.setRGB(.65,.265,.17);inlay.roughness=.44;
@@ -2250,7 +2270,7 @@ function addReferenceEntrances() {
       }
       boxAt(lining,side*5.09,soffit-.232,-2.77,.65,.536,5.19);
       boxAt(cream,side*4.39,porticoClearance-.28,4.25,.56,.62,8.6);
-      boxAt(stepGroove,side*4.00,y0+.004,(a.stairTop+a.descentStart)/2,.084,.009,a.descentStart-a.stairTop);
+      boxAt(stepGroove,side*4.00,y0+.004,(a.stairTop+adminRearStair)/2,.084,.009,adminRearStair-a.stairTop);
     }
     for(const z of [-4.74,-2.83,-.84,1.18,3.12,5.06,7.04]){
       const outside=z<0,roof=outside?soffit:porticoClearance;
@@ -2259,9 +2279,16 @@ function addReferenceEntrances() {
       boxAt(lining,0,roof-.498,z,w,.052,.489);
       for(const side of [-1,1])boxAt(lining,side*(outside?5.10:4.36),roof-.474,z,1.12,.15,.565);
     }
-    // The low gallery sits behind the colonnade. Recess the reveal and
-    // separate the sill, handrail, mullions and lintel to cast real shadows.
-    boxAt(cream,0,clearance+.47,porticoDepth-.25,halfWidth*2,.94,.72);
+    // The bridge joins the two wings above the passage. Model its deck,
+    // underside beams and both parapet faces within the existing gallery.
+    const bridgeZ=porticoDepth-.25,bridgeDepth=a.bridgeDepth;
+    boxAt(outerSoffit,0,clearance+.125,bridgeZ,halfWidth*2,.25,bridgeDepth);
+    for(const side of [-1,1]){
+      const edge=bridgeZ+side*(bridgeDepth/2-.14);
+      boxAt(cream,0,clearance+.48,edge,halfWidth*2,.46,.25);
+      boxAt(lining,0,clearance+.106,edge,halfWidth*2,.21,.20);
+    }
+    boxAt(cream,0,clearance+.47,bridgeZ,halfWidth*2,.94,.72);
     boxAt(frame,0,clearance+.95,porticoDepth-.27,halfWidth*2,.075,.81);
     const alcove=material(0x867765),rail=material(0x69685d,.55);
     boxAt(alcove,0,clearance+1.98,porticoDepth-.062,halfWidth*2-.2,2.02,.08);
@@ -2312,8 +2339,9 @@ function addReferenceEntrances() {
       for(let i=0;i<5;++i){
         const z=10.6+i*4.78;
         windowBay(z,adminSurface(0,z)+1.44,2.18,1.54);
-        const skirting=boxAt(cream,side*(halfWidth-.04),adminSurface(0,z)+.14,z,.083,.43,4.81);
-        if(z>a.descentStart)skirting.rotation.x=Math.atan2(a.rise,adminLength-a.descentStart);
+        const end=Math.min(z+2.405,adminRearStair);
+        if(end>z-2.405)boxAt(cream,side*(halfWidth-.04),y0+.14,(end+z-2.405)/2,
+          .083,.43,end-z+2.405);
       }
     }
     const luminaire=material(0xfff1cc);
@@ -2372,7 +2400,7 @@ function addReferenceEntrances() {
       for(let i=-11;i<=11;i++){
         const x=bedX+i*.18;
         boxAt(rail,x,.536,-13.64,.026,.572,.026);
-        if(i%2===0)garden.pot(x,.25,-13.23,.235,false,0x9c4d32,adminBlooms[(i+12)%5]);
+        if(i%6===0)garden.pot(x,.25,-13.23,.235,false,0x9c4d32,adminBlooms[(i+12)%5]);
       }
       solid(bedX,-13.64,.06,2.02);
 
@@ -2981,6 +3009,35 @@ function addResidentialFrontages(){
   const face=new THREE.Mesh(new THREE.PlaneGeometry(width,.43),
    new THREE.MeshStandardMaterial({map,roughness:.74}));
   face.position.set(x,y,z-.043);face.rotation.y=Math.PI;group.add(face);
+ }
+ const unmeasuredResidences=new Set([12824486,12829797,952398066,952398088]);
+ for(const f of D.features){
+  if(!unmeasuredResidences.has(f.id))continue;
+  const rings=RINGS(f).map(r=>r.map(P)),height=H(f),floor=height/FL(f);
+  const group=new THREE.Group();
+  group.name=(M[f.id]?.name||'Hostel')+' · estimated facade trim';
+  group.userData.featureId=f.id;S.add(group);flyOccluders.push(group);
+  // Keep mapped openings and footprints. The named room footage supports
+  // barred glazing and pale sills. Exact exterior bays remain estimates.
+  for(const ring of rings)for(let j=1;j<ring.length;j++){
+   const a=ring[j-1],b=ring[j],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+   if(len<3.6)continue;
+   const ux=(b[0]-a[0])/len,uy=(b[1]-a[1])/len;
+   const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+   let nx=-uy,ny=ux;
+   if(inPoly(mx+nx*.22,my+ny*.22,rings)){nx=-nx;ny=-ny}
+   const detail=new THREE.Group();
+   detail.position.set(mx,0,-my);
+   detail.rotation.y=Math.atan2(uy,ux);
+   const out=nx*uy-ny*ux;
+   block(detail,mortar,0,height-.11,out*.048,len,.19,.15);
+   for(let level=1;level<FL(f);level++)
+    block(detail,trim,0,level*floor-.16,out*.029,len,.10,.08);
+   if(len>7)block(detail,drain,-len*.47,height*.49,out*.085,.077,height*.96,.10);
+   detail.updateMatrix();
+   for(const mesh of [...detail.children]){mesh.applyMatrix4(detail.matrix);group.add(mesh)}
+  }
+  bakeDetails(group);
  }
  for(const f of D.features){
   if(!photographedHostels.has(f.id))continue;
@@ -3805,7 +3862,7 @@ const H=f=>{const p=f.properties,m=M[f.id]||{};return m.height||(+p.height)||(+p
 const FL=f=>(M[f.id]&&M[f.id].floors)||Math.max(1,Math.round(H(f)/3.2));
 const NOTBRICK=/^(service|guardhouse|shed|garages|greenhouse|construction|grandstand|barn)$/;
 const RINGS=f=>f.geometry.type==='Polygon'?f.geometry.coordinates:f.geometry.coordinates[0];
-const campusBoundary=[[77.0351816, 28.6083221], [77.0353652, 28.6077763], [77.0353692, 28.6077643], [77.0354186, 28.6076173], [77.0354381, 28.6075594], [77.0356986, 28.606785], [77.0358269, 28.6064036], [77.036462, 28.605982], [77.0399027, 28.6068445], [77.0419302, 28.6073776], [77.0423987, 28.6099758], [77.0424877, 28.610449], [77.042687, 28.6116047], [77.042432, 28.6116079], [77.0424301, 28.6114464], [77.0421592, 28.6114514], [77.0421586, 28.6116101], [77.0403347, 28.6116371], [77.0393145, 28.6116582], [77.0392993, 28.6122583], [77.0393006, 28.612335], [77.0391966, 28.6123364], [77.0391947, 28.612219], [77.0388454, 28.6122234], [77.0388499, 28.612496], [77.0390249, 28.6124938], [77.0390274, 28.6126496], [77.0393096, 28.6126461], [77.0393106, 28.6127124], [77.0393086, 28.6129231], [77.0393016, 28.6143193], [77.0386441, 28.6143077], [77.038606, 28.6159239], [77.0366726, 28.6159608], [77.0366825, 28.6155057], [77.0365715, 28.6155208], [77.0365447, 28.6143269], [77.0365365, 28.6139596], [77.0365328, 28.6137937], [77.0345181, 28.6138138], [77.034057, 28.6138184], [77.0338311, 28.6138207], [77.0337986, 28.6144028], [77.033205, 28.6144035], [77.0336268, 28.6131747], [77.0350932, 28.6085893], [77.0351816, 28.6083221]].map(P),placeData={"heightBasis": {"351081628": "Estimated from building use", "351081630": "Estimated from building use", "351081631": "Estimated from building use", "351081632": "Estimated from building use", "351081634": "Estimated from building use", "351081640": "Estimated from building use", "351081641": "Estimated from building use", "351081649": "Estimated from building use", "351081653": "Estimated from building use", "352511730": "Estimated from records and photos", "370679007": "Estimated from building use", "951821835": "OSM height", "952148762": "Estimated from building use", "952148763": "Estimated from building use", "952148764": "Estimated from building use", "952148766": "Estimated from building use", "952148794": "Estimated from building use", "952148795": "Estimated from building use", "952398066": "Estimated from building use", "952398067": "Estimated from OSM levels", "952398069": "Estimated from OSM levels", "952398072": "Estimated from building use", "952398073": "Estimated from OSM levels", "952398078": "Estimated from building use", "952398079": "Estimated from OSM levels", "952398080": "Estimated from OSM levels", "952398088": "Estimated from building use", "952398096": "Estimated from building use", "952398097": "Estimated from building use", "952398106": "Estimated from building use", "952398107": "Estimated from building use", "952787109": "Estimated from building use", "952787114": "Estimated from building use", "984175158": "Estimated from building use", "984175159": "Estimated from building use", "984175160": "Estimated from building use", "984175161": "Estimated from building use", "989260087": "Estimated from building use", "989260092": "Estimated from building use", "1033709092": "Estimated from building use", "1033709093": "Estimated from building use", "1033716971": "Estimated from building use", "1040173019": "Estimated from building use", "1159647801": "Estimated from building use", "1161778657": "Estimated from building use", "1177634915": "Estimated from building use", "1177634916": "Estimated from building use", "1177634917": "Estimated from building use", "1177634920": "Estimated from building use", "1177857403": "Estimated from building use", "1177857404": "Estimated from building use", "1177891787": "Estimated from building use", "1178272974": "Estimated from building use", "1178355675": "Estimated from building use", "1178355676": "Estimated from building use", "1178355677": "Estimated from building use", "1178355678": "Estimated from building use", "1178355679": "Estimated from building use", "1178355680": "Estimated from building use", "1178355681": "Estimated from building use", "1178355683": "Estimated from building use", "1178355685": "Estimated from building use", "1178355686": "Estimated from building use", "1178355687": "Estimated from building use", "1178355688": "Estimated from building use", "1178355689": "Estimated from building use", "1178355690": "Estimated from building use", "1178384227": "Estimated from building use", "1178384228": "Estimated from building use", "1179782163": "Estimated from building use", "1180003054": "Estimated from building use", "1180382083": "Estimated from building use", "1184939747": "Estimated from building use", "1184939748": "Estimated from building use", "5260165": "Estimated from photos", "12821731": "Estimated from published floor count", "12821732": "Estimated from geotagged photos", "12821733": "Estimated from published floor count", "12824485": "Inferred from similar hostels", "12824486": "Inferred from similar hostels", "12824487": "Inferred from similar hostels", "12824488": "Inferred from similar hostels", "12824489": "Estimated from geotagged photos", "12824490": "Estimated from building use", "12829797": "Estimated from building use", "15484610": "Estimated from building use"}, "gateWall": [[77.0350932, 28.6085893], [77.0351256, 28.6085965], [77.0351528, 28.6085984], [77.0351785, 28.6085949], [77.0352005, 28.6085865], [77.0352178, 28.6085711], [77.0352298, 28.6085506]], "admin": {"id": 352511730, "front": [77.036837, 28.6097691], "rear": [77.037164, 28.6098542], "halfWidth": 4.7, "clearance": 4.18, "porticoDepth": 8.6, "porticoClearance": 7.77, "reach": 5.6, "span": 9.35, "stairHalf": 5.86, "stairBase": -8.85, "stairTop": -5.95, "rise": 0.84, "steps": 7, "floor": 0.09, "descentStart": 12}, "wings": [{"type": "Polygon", "coordinates": [[[77.0371647722654, 28.60981036426986], [77.037168, 28.6098022], [77.0371807, 28.6098052], [77.0372029, 28.6097684], [77.0372046, 28.6097615], [77.0372045, 28.6097547], [77.0372029, 28.6097514], [77.0372006, 28.609748], [77.0371967, 28.6097451], [77.0371931, 28.6097433], [77.0371885, 28.6097418], [77.0371842, 28.6097415], [77.0371797, 28.609742], [77.0371728, 28.6097433], [77.0371651, 28.6097455], [77.0371862, 28.6096846], [77.0371394, 28.6096731], [77.0371567, 28.6096183], [77.0370482, 28.6095911], [77.0369396, 28.6095639], [77.0369077, 28.609614], [77.0368796, 28.6096631], [77.0368563, 28.6097155], [77.03685149793597, 28.60972883630217], [77.0371647722654, 28.60981036426986]]]}, {"type": "Polygon", "coordinates": [[[77.0369056, 28.6100389], [77.0370126, 28.6100634], [77.0370321, 28.61001], [77.0370747, 28.6100222], [77.037101, 28.6099568], [77.0371028, 28.6099633], [77.0371036, 28.6099667], [77.0371051, 28.6099699], [77.0371071, 28.6099726], [77.0371106, 28.6099757], [77.0371141, 28.6099774], [77.0371187, 28.6099786], [77.0371248, 28.6099784], [77.0371312, 28.6099775], [77.0371362, 28.609975], [77.0371384, 28.6099717], [77.0371398, 28.6099684], [77.0371467, 28.6099042], [77.0371353, 28.6099015], [77.0371377, 28.6098946], [77.0371491, 28.6098967], [77.0371498520857, 28.609894554789097], [77.03682531612779, 28.60981009604286], [77.0368199, 28.6098291], [77.0368064, 28.6098904], [77.0367992, 28.6099519], [77.0367986, 28.6100143], [77.0369056, 28.6100389]]]}], "cafe": {"host": 370679007, "origin": [77.0366129, 28.61015895], "tangent": [-0.2746086785168301, 0.9615560689233054], "width": 4.8, "depth": 3.28, "front": -6.7, "eave": 2.86, "roofOverhang": [0.8, 0.78]}, "cafeBody": {"type": "Polygon", "coordinates": [[[77.0365537211165, 28.610121691531518], [77.03654023329925, 28.6101631528065], [77.03657250594972, 28.610171244043162], [77.03658599376698, 28.610129782768183], [77.0365537211165, 28.610121691531518]]]}, "cafeRoof": {"type": "Polygon", "coordinates": [[[77.03654829449233, 28.610112857183474], [77.036530310736, 28.61016813888345], [77.03657793257389, 28.61018007839121], [77.03659591633023, 28.610124796691235], [77.03654829449233, 28.610112857183474]]]}, "places": {"Nescafé": {"center": [77.0365631135331, 28.61014646778734], "approach": [77.0365282109111, 28.61012650645926], "note": "Freestanding kiosk beside Admin. Placement is photo-estimated."}, "Central Fountain": {"center": [77.03796937705673, 28.610058120733022], "approach": [77.0379046046719, 28.610041501976283], "note": "Circular fountain on the Admin–Library promenade."}}};
+const campusBoundary=[[77.0351816, 28.6083221], [77.0353652, 28.6077763], [77.0353692, 28.6077643], [77.0354186, 28.6076173], [77.0354381, 28.6075594], [77.0356986, 28.606785], [77.0358269, 28.6064036], [77.036462, 28.605982], [77.0399027, 28.6068445], [77.0419302, 28.6073776], [77.0423987, 28.6099758], [77.0424877, 28.610449], [77.042687, 28.6116047], [77.042432, 28.6116079], [77.0424301, 28.6114464], [77.0421592, 28.6114514], [77.0421586, 28.6116101], [77.0403347, 28.6116371], [77.0393145, 28.6116582], [77.0392993, 28.6122583], [77.0393006, 28.612335], [77.0391966, 28.6123364], [77.0391947, 28.612219], [77.0388454, 28.6122234], [77.0388499, 28.612496], [77.0390249, 28.6124938], [77.0390274, 28.6126496], [77.0393096, 28.6126461], [77.0393106, 28.6127124], [77.0393086, 28.6129231], [77.0393016, 28.6143193], [77.0386441, 28.6143077], [77.038606, 28.6159239], [77.0366726, 28.6159608], [77.0366825, 28.6155057], [77.0365715, 28.6155208], [77.0365447, 28.6143269], [77.0365365, 28.6139596], [77.0365328, 28.6137937], [77.0345181, 28.6138138], [77.034057, 28.6138184], [77.0338311, 28.6138207], [77.0337986, 28.6144028], [77.033205, 28.6144035], [77.0336268, 28.6131747], [77.0350932, 28.6085893], [77.0351816, 28.6083221]].map(P),placeData={"heightBasis": {"351081628": "Estimated from building use", "351081630": "Estimated from building use", "351081631": "Estimated from building use", "351081632": "Estimated from building use", "351081634": "Estimated from building use", "351081640": "Estimated from building use", "351081641": "Estimated from building use", "351081649": "Estimated from building use", "351081653": "Estimated from building use", "352511730": "Estimated from records and photos", "370679007": "Estimated from building use", "951821835": "OSM height", "952148762": "Estimated from building use", "952148763": "Estimated from building use", "952148764": "Estimated from building use", "952148766": "Estimated from building use", "952148794": "Estimated from building use", "952148795": "Estimated from building use", "952398066": "Estimated from building use", "952398067": "Estimated from OSM levels", "952398069": "Estimated from OSM levels", "952398072": "Estimated from building use", "952398073": "Estimated from OSM levels", "952398078": "Estimated from building use", "952398079": "Estimated from OSM levels", "952398080": "Estimated from OSM levels", "952398088": "Estimated from building use", "952398096": "Estimated from building use", "952398097": "Estimated from building use", "952398106": "Estimated from building use", "952398107": "Estimated from building use", "952787109": "Estimated from building use", "952787114": "Estimated from building use", "984175158": "Estimated from building use", "984175159": "Estimated from building use", "984175160": "Estimated from building use", "984175161": "Estimated from building use", "989260087": "Estimated from building use", "989260092": "Estimated from building use", "1033709092": "Estimated from building use", "1033709093": "Estimated from building use", "1033716971": "Estimated from building use", "1040173019": "Estimated from building use", "1159647801": "Estimated from building use", "1161778657": "Estimated from building use", "1177634915": "Estimated from building use", "1177634916": "Estimated from building use", "1177634917": "Estimated from building use", "1177634920": "Estimated from building use", "1177857403": "Estimated from building use", "1177857404": "Estimated from building use", "1177891787": "Estimated from building use", "1178272974": "Estimated from building use", "1178355675": "Estimated from building use", "1178355676": "Estimated from building use", "1178355677": "Estimated from building use", "1178355678": "Estimated from building use", "1178355679": "Estimated from building use", "1178355680": "Estimated from building use", "1178355681": "Estimated from building use", "1178355683": "Estimated from building use", "1178355685": "Estimated from building use", "1178355686": "Estimated from building use", "1178355687": "Estimated from building use", "1178355688": "Estimated from building use", "1178355689": "Estimated from building use", "1178355690": "Estimated from building use", "1178384227": "Estimated from building use", "1178384228": "Estimated from building use", "1179782163": "Estimated from building use", "1180003054": "Estimated from building use", "1180382083": "Estimated from building use", "1184939747": "Estimated from building use", "1184939748": "Estimated from building use", "5260165": "Estimated from photos", "12821731": "Estimated from published floor count", "12821732": "Estimated from geotagged photos", "12821733": "Estimated from published floor count", "12824485": "Inferred from similar hostels", "12824486": "Inferred from similar hostels", "12824487": "Inferred from similar hostels", "12824488": "Inferred from similar hostels", "12824489": "Estimated from geotagged photos", "12824490": "Estimated from building use", "12829797": "Estimated from building use", "15484610": "Estimated from building use"}, "gateWall": [[77.0350932, 28.6085893], [77.0351256, 28.6085965], [77.0351528, 28.6085984], [77.0351785, 28.6085949], [77.0352005, 28.6085865], [77.0352178, 28.6085711], [77.0352298, 28.6085506]], "admin": {"id": 352511730, "front": [77.036837, 28.6097691], "rear": [77.037164, 28.6098542], "halfWidth": 4.7, "clearance": 4.18, "porticoDepth": 8.6, "porticoClearance": 7.77, "reach": 5.6, "span": 9.35, "stairHalf": 5.86, "stairBase": -8.85, "stairTop": -5.95, "rise": 0.84, "steps": 7, "floor": 0.09, "rearFlight": 3.24, "rearSteps": 7, "bridgeDepth": 2.36}, "wings": [{"type": "Polygon", "coordinates": [[[77.0371647722654, 28.60981036426986], [77.037168, 28.6098022], [77.0371807, 28.6098052], [77.0372029, 28.6097684], [77.0372046, 28.6097615], [77.0372045, 28.6097547], [77.0372029, 28.6097514], [77.0372006, 28.609748], [77.0371967, 28.6097451], [77.0371931, 28.6097433], [77.0371885, 28.6097418], [77.0371842, 28.6097415], [77.0371797, 28.609742], [77.0371728, 28.6097433], [77.0371651, 28.6097455], [77.0371862, 28.6096846], [77.0371394, 28.6096731], [77.0371567, 28.6096183], [77.0370482, 28.6095911], [77.0369396, 28.6095639], [77.0369077, 28.609614], [77.0368796, 28.6096631], [77.0368563, 28.6097155], [77.03685149793597, 28.60972883630217], [77.0371647722654, 28.60981036426986]]]}, {"type": "Polygon", "coordinates": [[[77.0369056, 28.6100389], [77.0370126, 28.6100634], [77.0370321, 28.61001], [77.0370747, 28.6100222], [77.037101, 28.6099568], [77.0371028, 28.6099633], [77.0371036, 28.6099667], [77.0371051, 28.6099699], [77.0371071, 28.6099726], [77.0371106, 28.6099757], [77.0371141, 28.6099774], [77.0371187, 28.6099786], [77.0371248, 28.6099784], [77.0371312, 28.6099775], [77.0371362, 28.609975], [77.0371384, 28.6099717], [77.0371398, 28.6099684], [77.0371467, 28.6099042], [77.0371353, 28.6099015], [77.0371377, 28.6098946], [77.0371491, 28.6098967], [77.0371498520857, 28.609894554789097], [77.03682531612779, 28.60981009604286], [77.0368199, 28.6098291], [77.0368064, 28.6098904], [77.0367992, 28.6099519], [77.0367986, 28.6100143], [77.0369056, 28.6100389]]]}], "cafe": {"host": 370679007, "origin": [77.0366129, 28.61015895], "tangent": [-0.2746086785168301, 0.9615560689233054], "width": 4.8, "depth": 3.28, "front": -6.7, "eave": 2.86, "roofOverhang": [0.8, 0.78]}, "cafeBody": {"type": "Polygon", "coordinates": [[[77.0365537211165, 28.610121691531518], [77.03654023329925, 28.6101631528065], [77.03657250594972, 28.610171244043162], [77.03658599376698, 28.610129782768183], [77.0365537211165, 28.610121691531518]]]}, "cafeRoof": {"type": "Polygon", "coordinates": [[[77.03654829449233, 28.610112857183474], [77.036530310736, 28.61016813888345], [77.03657793257389, 28.61018007839121], [77.03659591633023, 28.610124796691235], [77.03654829449233, 28.610112857183474]]]}, "places": {"Nescafé": {"center": [77.0365631135331, 28.61014646778734], "approach": [77.0365282109111, 28.61012650645926], "note": "Freestanding kiosk beside Admin. Placement is photo-estimated."}, "Central Fountain": {"center": [77.03796937705673, 28.610058120733022], "approach": [77.0379046046719, 28.610041501976283], "note": "Circular fountain on the Admin–Library promenade."}}};
 const col=new THREE.Color();let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const inPoly=(x,y,rings)=>{let c=false;for(const r of rings)for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!=(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
 const area=r=>{let s=0;for(let i=0,j=r.length-1;i<r.length;j=i++)s+=(r[j][0]+r[i][0])*(r[j][1]-r[i][1]);return Math.abs(s/2)};
@@ -3821,17 +3878,17 @@ const [adminDX,adminDY]=adminExit.map((v,i)=>(v-adminOrigin[i])/adminLength);
 const adminAcross=([x,y])=>(y-adminOrigin[1])*adminDX-(x-adminOrigin[0])*adminDY;
 const adminAlong=([x,y])=>(x-adminOrigin[0])*adminDX+(y-adminOrigin[1])*adminDY;
 const adminWorld=(x,z)=>[adminOrigin[0]+z*adminDX-x*adminDY,adminOrigin[1]+z*adminDY+x*adminDX];
-// A continuous walking surface follows the nosings. The return to the mapped
-// promenade is a shallow grade, so there is no sudden drop at the rear seam.
+// The walk surface follows the front and rear stair pitch so camera motion
+// stays smooth over the individual treads. The covered landing is flat.
+const adminRearStair=adminLength-adminPassage.rearFlight;
 function adminSurface(x,z){
  const a=adminPassage;
  if(z<a.stairBase||z>adminLength||Math.abs(x)>(z<0?a.stairHalf:a.halfWidth))return 0;
- const fraction=z<a.stairTop?(z-a.stairBase)/(a.stairTop-a.stairBase):
-    z>a.descentStart?(adminLength-z)/(adminLength-a.descentStart):1;
+ const fraction=z<a.stairTop?(z-a.stairBase)/(a.stairTop-a.stairBase):1;
+ if(z>adminRearStair)return (a.floor+a.rise)*(adminLength-z)/a.rearFlight;
  return a.floor+a.rise*fraction;
 }
 function passageHeight(x,y){
- if(Math.abs(x-adminOrigin[0])>38||Math.abs(y-adminOrigin[1])>19)return 0;
  const p=[x,y];return adminSurface(adminAcross(p),adminAlong(p));
 }
 function clipAdminRing(ring,side,edge,axis=adminAcross){
@@ -4709,9 +4766,9 @@ const indoorLayouts = new Map();
 for (const feature of D.features) {
   const result=campusFootprints(feature)
     .map(rings=>InteriorLayout.fit(feature,rings,GATES,P,inPoly)).find(Boolean);
-  if (result) indoorLayouts.set(feature.id,result);
+  if (result&&!indoorLayouts.has(feature.id)) indoorLayouts.set(feature.id,result);
 }
-const interiorEntrances = new Map([...indoorLayouts.values()].map(l=>[l.gate,l]));
+const interiorEntrances = new Map([...indoorLayouts.values()].filter(l=>!l.previewOnly).map(l=>[l.gate,l]));
 
 function cutPortal(geometry, layout) {
   const components=['position','normal','uv'];
@@ -4903,7 +4960,7 @@ function buildInterior(layout) {
     if(floorBand)add('skirting',x,a.low+.074,z,w+.023,.148,d+.021);
   }
   const terrazzo=tex(512,512,(g,w,h)=>{
-    const library=type==='library'||type==='canteen';
+    const library=type==='library'||type==='canteen'||layout.furnishing==='raman';
     const electronics=layout.furnishing==='electronics';
     g.fillStyle=library?'#4b514f':electronics?'#a7ada7':'#a79d8b';g.fillRect(0,0,w,h);
     let seed=92071;
@@ -5328,6 +5385,78 @@ function buildInterior(layout) {
       add('metal',x-side*.053,1.86,z,.028,1.17,.038);
       add('steel',x-side*.08,1.20,z,.155,.041,1.27);
     }
+  } else if(type==='residence'){
+    const saraswati=layout.furnishing==='saraswati';
+    if(saraswati){
+      // The two GH1 tours show fitted cupboards, open shelves and desks at the windows.
+      for(const side of [-1,1]){
+        const x=side*(half-.76);
+        solid('graphite',x,floorY,partition+1.55,.92,.34,1.96);
+        add('blue',x,floorY+.394,partition+1.55,.94,.14,1.92);
+        add('ivory',x,floorY+.504,partition+2.16,.66,.09,.40);
+        table(x,depth-.69,floorY,1.21,.62,false);
+        const cabinetX=side*(half-.31),z=partition+3.70;
+        solid('panel',cabinetX,floorY,z,.61,1.96,1.19);
+        for(const e of [-1,1]){
+          add('ivory',cabinetX-side*.321,floorY+1,z+e*.29,.06,1.83,.54);
+          add('steel',cabinetX-side*.361,floorY+.99,z+e*.081,.037,.15,.027);
+        }
+      }
+      const x=-.95;
+      solid('panel',x,floorY,depth-.22,1.48,1.94,.41);
+      for(let i=0;i<4;i++){
+        add('ivory',x,floorY+.44+i*.38,depth-.49,1.48,.048,.28);
+        add('grain',x-.32,floorY+.54+i*.38,depth-.48,.31,.11,.21);
+      }
+    }else{
+      // The Raman footage shows long mess tables and tall barred openings.
+      for(const side of [-1,1]){
+        const x=side*(half-1.25),z=depth-2.04;
+        table(x,z,floorY,.77,2.96,false);
+        for(const offset of [-.68,.68]){
+          solid('dark',x+offset,floorY+.39,z,.29,.08,2.80);
+          for(const end of [-1.14,1.14])add('steel',x+offset,floorY+.20,z+end,.041,.40,.042);
+        }
+      }
+    }
+    for(const side of [-1,1])for(const z of [partition+1.07,depth-1.63]){
+      const x=side*(half-.109);
+      add('glassLite',x,floorY+1.88,z,.035,1.37,1.12);
+      for(const dz of [-.54,-.35,-.17,0,.17,.35,.54])
+        add('graphite',x-side*.034,floorY+1.88,z+dz,.048,1.45,.024);
+      for(const h of [1.23,1.65,2.08,2.58])
+        add('metal',x-side*.044,floorY+h,z,.059,.029,1.17);
+      add('ivory',x-side*.031,floorY+1.17,z,.22,.06,1.21);
+      if(!saraswati){
+        add('metal',x-side*.076,floorY+2.71,z,.055,.041,1.45);
+        for(const end of [-1,1])for(let i=0;i<5;i++)
+          add('burgundy',x-side*(.086+i%2*.016),floorY+1.93,z+end*(.41+i*.048),.028,1.44,.055);
+      }
+    }
+  } else if(type==='workshop'){
+    // Fitting benches and exposed metal framing come from the saved NSIT footage.
+    // Keep the central work aisle clear in both directions.
+    for(const side of [-1,1])for(const offset of [1.45,3.88]){
+      const x=side*(half*.58),z=partition+offset;
+      table(x,z,floorY,Math.min(2,half*.59),.82,false);
+      for(const jaw of [-.51,.51]){
+        add('graphite',x+jaw,floorY+.855,z+.25,.27,.092,.21);
+        add('metal',x+jaw,floorY+.941,z+.25,.21,.082,.17);
+        add('steel',x+jaw,floorY+.925,z+.389,.214,.018,.024);
+      }
+    }
+    for(let z=partition+.35;z<depth-.36;z+=1.43){
+      add('metal',0,floorY+storey-.26,z,half*2,.12,.10);
+      for(const side of [-1,1]){
+        const brace=new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(half*.76,.23),.045,.05),material('graphite'));
+        brace.rotation.z=side*Math.atan2(.23,half*.76);
+        brace.position.set(side*half*.48,floorY+storey-.19,z);
+        group.add(brace);
+        add('lamp',side*half*.57,floorY+storey-.341,z,.63,.045,.14);
+      }
+    }
+    add('green',0,floorY+1.91,depth-.084,2.62,1.16,.039);
+    add('steel',0,floorY+1.317,depth-.138,2.65,.039,.113);
   } else if(type==='classroom'){
     const furnishings=layout.furnishing;
     if(furnishings==='electronics'){
@@ -5586,7 +5715,8 @@ function buildInterior(layout) {
   if(upper) {
     const y=floorY+storey;
     const vlsi=layout.upperType==='vlsi';
-    for(const x of (vlsi?[]:type==='library'?[-half+1.23]:[-half+1.23,half-1.13])) {
+    const cad=layout.furnishing==='robotics';
+    for(const x of (vlsi||cad?[]:type==='library'?[-half+1.23]:[-half+1.23,half-1.13])) {
       table(x,depth-1.24,y,1.24,.64);
       add('paper',x-.24,y+.788,depth-1.39,.24,.024,.31);
       add('burgundy',x+.34,y+.823,depth-1.15,.18,.083,.28);
@@ -5704,7 +5834,16 @@ function buildInterior(layout) {
       for(const ry of [.38,.70])add('metal',-1.62,y+ry,7.62,.36,.04,1.22);
       for(let j=-2;j<=2;j++)add('gymBlack',-1.62,y+.78,7.62+j*.24,.30,.10,.10);
     }
-    if(layout.furnishing==='robotics'){
+    if(cad){
+      // Complete the existing CAD preview with a workstation row behind
+      // the drawing tables. The real room position remains unverified.
+      const labX=half-1.30,labZ=depth-1.44;
+      table(labX,labZ,y,1.66,.75,false);
+      for(const dx of [-.43,.43]){
+        add('graphite',labX+dx,y+.98,labZ+.13,.55,.31,.05);
+        add('labBlue',labX+dx,y+.98,labZ+.10,.46,.25,.015);
+        add('metal',labX+dx,y+.80,labZ-.16,.34,.025,.17);
+      }
       for(const dz of [5.35,7.85]){
         solids.push({x0:1.42,x1:3.08,z0:dz-.46,z1:dz+.46,low:y,high:y+1.00});
         add('birch',2.25,y+.86,dz,1.62,.05,.88);
@@ -5980,7 +6119,11 @@ const interiorsByDistance=()=>[...indoorLayouts.values()].map(layout=>{
 function jumpToEntrance(id) {
   const l=indoorLayouts.get(Number(id));
   if(!l)return;
-  if(l.id===LIBRARY_ID){jump(()=>goTo(l.name),true);return}
+  if(l.id===LIBRARY_ID||l.previewOnly||l.type==='residence'){
+    const name=l.previewOnly?destinations.find(n=>n.startsWith('Central Workshop (')):NAMED.find(([,f])=>f.id===l.id)?.[0]??l.name;
+    jump(()=>goTo(name),true);
+    return;
+  }
   const [x,y]=l.world(0,-7);
   jump(()=>setWalk(true,x,y,Math.atan2(l.nx,l.ny)*180/Math.PI),true);
 }
@@ -5996,7 +6139,7 @@ function activateInterior(nearby) {
     if(followGPS){pauseGPS();followGPS=false;originMenu.value='@view'}
     roomSelect.replaceChildren(new Option('Choose a room',''),new Option(nearby.room,'room'),
       ...(nearby.upper?[new Option(nearby.upperRoom,'upper')]:[]),
-      ...(nearby.theatre?[new Option('Back of lecture theatre','theatre-back')]:[]),new Option('Campus exit','exit'));
+      ...(nearby.theatre?[new Option('Back of lecture theatre','theatre-back')]:[]),new Option(nearby.previewOnly?'Preview entrance':'Campus exit','exit'));
     floorSelect.replaceChildren(new Option('Ground floor','0'),...(nearby.upper?[new Option('Upper floor','1')]:[]));
     liftButton.hidden=!(nearby.hasLift&&nearby.upper);
     shownFloor=0;
@@ -6050,6 +6193,7 @@ function resetInterior(preserveHeight=false) {
 function walkPosition(x,y,allowGhost=false) {
   const currentX=C.position.x, currentY=-C.position.z;
   const nearby=activeInterior || [...indoorLayouts.values()].find(l=>{
+    if(l.previewOnly)return false;
     const [u,v]=l.local(currentX,currentY);
     return l.id===LIBRARY_ID
       ? Math.abs(u)<libraryApproach.outer+.5 && v<.55 && v>libraryApproach.bottom-.55
@@ -6063,6 +6207,7 @@ function walkPosition(x,y,allowGhost=false) {
     footHeight=next;return true;
   }
   const [u,v]=nearby.local(x,y);
+  if(nearby.previewOnly&&v<.29)return false;
   const raised=nearby.id===LIBRARY_ID?libraryApproach.rise:0;
   if(raised&&!activeInterior&&(v<-.49||footHeight<raised-.26||Math.abs(u)>InteriorLayout.doorHalf)){
     const a=libraryApproach,side=Math.abs(u);
@@ -6133,7 +6278,7 @@ function ensurePortalClosure(layout) {
 }
 
 function updateInteriors(dt,seconds) {
-  const closest=walk&&!AR&&!activeInterior&&interiorsByDistance().find(({point})=>point[1]<.3);
+  const closest=walk&&!AR&&!activeInterior&&interiorsByDistance().find(({layout,point})=>!layout.previewOnly&&point[1]<.3);
   const doorHint=document.getElementById('portal-cue');
   const enabled=walk&&!AR;
   doorHint.hidden=!enabled||!!activeInterior||!closest||closest.distance>(closest.layout.id===LIBRARY_ID?15.5:8);
@@ -6146,10 +6291,10 @@ function updateInteriors(dt,seconds) {
     if(name.textContent!==message)name.textContent=message;
   }
   for(const layout of indoorLayouts.values()){
-    ensurePortalClosure(layout);
+    if(!layout.previewOnly)ensurePortalClosure(layout);
     const [u,v]=layout.local(C.position.x,-C.position.z);
     const d=Math.hypot(u,v);
-    if(enabled&&!layout.scene&&d<30)layout.scene=buildInterior(layout);
+    if(enabled&&!layout.previewOnly&&!layout.scene&&d<30)layout.scene=buildInterior(layout);
     const scene=layout.scene;
     if(!scene){if(layout.closure)layout.closure.visible=!AR;continue;}
     if(enabled&&(d<37||activeInterior===layout))scene.lastSeen=seconds;
@@ -6157,12 +6302,12 @@ function updateInteriors(dt,seconds) {
       releaseInterior(scene);delete layout.scene;if(layout.closure)layout.closure.visible=true;continue;
     }
     if(!enabled){
-      scene.group.visible=!AR&&d<42;scene.light.visible=false;
+      scene.group.visible=!AR&&!layout.previewOnly&&d<42;scene.light.visible=false;
       scene.openness=0;for(const {leaf} of scene.doors)leaf.rotation.y=0;
       if(layout.closure)layout.closure.visible=!AR&&!scene.group.visible;
       continue;
     }
-    scene.group.visible=enabled&&(d<42||activeInterior===layout);
+    scene.group.visible=enabled&&(activeInterior===layout||!layout.previewOnly&&d<42);
     if(layout.closure)layout.closure.visible=!AR&&!scene.group.visible;
     scene.light.visible=scene.group.visible&&activeInterior===layout;
     if(scene.glass&&scene.group.visible)scene.glass.emissiveIntensity=.04+.27*hemi.intensity;
@@ -6670,6 +6815,51 @@ function buildGrandstand(feature,trackPoint){
  });
  return base;
 }
+// The workshop footage shows a high, open hall. Use an industrial finish
+// on both mapped footprints. The source does not identify the exterior bays.
+function buildWorkshopShell(feature){
+ const ring=RINGS(feature)[0].map(P);
+ const h=H(feature);
+ const wall=campusClay(),roof=new THREE.MeshStandardMaterial({color:0x806b60,roughness:.88});
+ const canopy=new THREE.MeshStandardMaterial({color:0xa59d89,roughness:.78});
+ const windowMat=new THREE.MeshStandardMaterial({color:0x40504e,roughness:.37});
+ const shell=building([ring],h,h,[roof,wall],0,p=>p);
+ shell.userData.fixedFinish=true;
+ const facade=shell.geometry.groups.find(group=>group.materialIndex===1);
+ const {position,normal,uv}=shell.geometry.attributes;
+ for(let i=facade.start;i<facade.start+facade.count;i++){
+  const along=position.getX(i)*normal.getZ(i)-position.getZ(i)*normal.getX(i);
+  uv.setXY(i,along/1.47,position.getY(i)/1.47);
+ }
+ function trim(material,x,y,z,w,h,d,angle){
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+  mesh.position.set(x,y,z);mesh.rotation.y=angle;
+  mesh.castShadow=mesh.receiveShadow=true;
+  shell.add(mesh);
+ }
+ for(let j=1;j<ring.length;j++){
+  const a=ring[j-1],b=ring[j],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+  if(len<2.4)continue;
+  const ux=dx/len,uy=dy/len,angle=Math.atan2(uy,ux);
+  let nx=-uy,ny=ux;
+  const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+  if(inPoly(mx+nx*.18,my+ny*.18,[ring])){nx=-nx;ny=-ny}
+  trim(canopy,mx+nx*.09,h-.075,-my-ny*.09,len,.15,.25,angle);
+  trim(canopy,mx+nx*.035,.46,-my-ny*.035,len,.91,.10,angle);
+  const count=Math.max(1,Math.round(len/4.3)),bay=len/count;
+  for(let k=0;k<count;k++){
+   const offset=(k+.5)*bay-len/2,x=mx+offset*ux,y=my+offset*uy;
+   trim(windowMat,x+nx*.049,h*.71,-y-ny*.049,bay*.74,.92,.076,angle);
+   trim(canopy,x+nx*.077,h*.71-.471,-y-ny*.077,bay*.78,.065,.17,angle);
+   for(let j=-1;j<=1;j++){
+    const m=j*bay*.18;
+    trim(canopy,x+nx*.095+ux*m,h*.71,-y-ny*.095-uy*m,.035,.92,.055,angle);
+   }
+  }
+ }
+ bakeDetails(shell);
+ return shell;
+}
 const athletics=GROUND.features.find(f=>f.properties.k==='track');
 const sportsBounds=bbox(athletics.geometry.coordinates[1].map(P));
 const sportsCenter=[(sportsBounds[0]+sportsBounds[1])/2,(sportsBounds[2]+sportsBounds[3])/2];
@@ -6677,19 +6867,19 @@ const campus=D.features.map(f=>{
  const grandstand=f.properties.building==='grandstand';
  const w=wallOf(styleOf(f));if(!grandstand)winMats.push(w);
  const interior=indoorLayouts.get(f.id),mats=[roofM.clone(),w];
- const m=grandstand?buildGrandstand(f,sportsCenter):
+ const m=grandstand?buildGrandstand(f,sportsCenter):f.id===12824490?buildWorkshopShell(f):
   f.id===adminPassage.id?buildAdminPassage(f,mats,interior):building(RINGS(f),H(f),H(f)/FL(f),mats);
  // Vary the light pattern between buildings by whole storeys and bays.
  // Shift all connected walls together so corners and cut portals stay aligned.
  const uPhase=(f.id%4)*.25,vPhase=(Math.floor(f.id/4)%4)*.25;
  m.traverse(part=>{
-  if(grandstand||!part.isMesh)return;
+  if(grandstand||f.id===12824490||!part.isMesh)return;
   const geo=part.geometry,uv=geo.attributes.uv;
   for(const g of geo.groups)if(g.materialIndex===1)for(let i=g.start;i<g.start+g.count;i++)
    uv.setXY(i,uv.getX(i)+uPhase,uv.getY(i)+vPhase);
  });
  m.userData.c=m.material[1].color.clone();m.userData.featureId=f.id;
- if(interior&&f.id!==adminPassage.id)m.geometry=cutPortal(m.geometry,interior);
+ if(interior&&!interior.previewOnly&&f.id!==adminPassage.id)m.geometry=cutPortal(m.geometry,interior);
  // Keep the photograph-based main roof. Build the smaller recorded level above it.
  const upper=RESEARCH.upper[f.id];
  if(upper)for(const polygon of upper.polygons){
@@ -7053,7 +7243,7 @@ const hedges=[];
  if(W0){const r=W0.geometry.coordinates[0].map(P),[x0,x1,y0,y1]=bbox(r);fc=[(x0+x1)/2,(y0+y1)/2];fr=Math.sqrt(area(r)/Math.PI)}
  const benches=[];
 
- for(const[c,w]of paths){along(c,45,(x,y,ux,uy)=>{const o=w/2+(isPromenade(c)?1.95:.9),X=x-uy*o,Y=y+ux*o;if(rnd()<.5&&inCampus(X,Y)&&!inBuilding(X,Y,1))benches.push([X,Y,Math.atan2(-ux,uy)])});
+ for(const[c,w]of paths){along(c,45,(x,y,ux,uy)=>{const o=w/2+(isPromenade(c)?1.95:.9),X=x-uy*o,Y=y+ux*o;if(rnd()<.5&&(!fc||Math.hypot(X-fc[0],Y-fc[1])>fr+13)&&inCampus(X,Y)&&!inBuilding(X,Y,1))benches.push([X,Y,Math.atan2(-ux,uy)])});
   if(fc&&!isPromenade(c))along(c,3.2,(x,y,ux,uy)=>{for(const s of[1,-1]){const o=w/2+.45,X=x-uy*o*s,Y=y+ux*o*s,d=Math.hypot(X-fc[0],Y-fc[1]);if(d<80&&Math.abs(Y-.29*X+106.7)>5&&d>fr+11&&reserve(X,Y,.32)&&!inBuilding(X,Y,1)&&!lamps.some(([lx,ly])=>Math.hypot(lx-X,ly-Y)<1.2))obstacles.push([X,Y,.30,ux*1.25,uy*1.25]),hedges.push([X,.4,-Y,3.1,.8,.6,Math.atan2(uy,ux)])}})}
  const stone=new THREE.MeshStandardMaterial({color:'#8a4b3a',roughness:.85}),seat=[],back=[],leg=[];
  for(const[x,y,f]of benches){if(!reserve(x,y,.78))continue;const fx=Math.cos(f),fy=Math.sin(f),ry=Math.atan2(fy,fx)+Math.PI/2;   // f = facing direction (local x,north)
@@ -7499,23 +7689,13 @@ trunk.receiveShadow=crown.receiveShadow=true;crown.castShadow=trunk.castShadow=!
   for(let i=0;i<4;i++)fronds.push({ang:i*1.57+.4,reach:.44,lift:1.15,drop:.15});
   return [archFronds(fronds),archFronds(fronds.filter((_,i)=>i%3!==2),4)];
  }
- function addWalkwayPalm(x,y,height,crownScale=1,inPot=false,potIdx=0){
+ function addWalkwayPalm(x,y,height,crownScale=1){
   const z=-y;
-  if(inPot){
-   const pc=potColors[potIdx%2],lc=lipColors[potIdx%2];
-   pots.push([x,.29,z,1.12,1.12,0,0,pc]);lips.push([x,.52,z,1.12,1.12,0,0,lc]);soil.push([x,.515,z,1.12,1.12,0,0]);
-   shade.push([x,.096,z,1.65,1.65,0,-Math.PI/2]);
-   const caneH=Math.max(.35,height-.85);
-   palmTrunks.push([x,.54+caneH/2,z,.55,caneH,0,0]);
-   palmCollars.push([x,.54+caneH-.12,z,.52,.38,0,0]);
-   palmCrowns.push([x,.54+caneH,z,crownScale,crownScale,rnd()*6.28,0]);
-  }else{
-   shade.push([x,.085,z,crownScale*2.35,crownScale*2.35,0,-Math.PI/2]);
-   const shaftH=Math.max(2.1,height-.75*crownScale);
-   palmTrunks.push([x,.06+shaftH/2,z,1,shaftH,0,0]);
-   palmCollars.push([x,.06+shaftH-.15,z,1,.54,0,0]);
-   palmCrowns.push([x,.06+shaftH,z,crownScale*1.24,crownScale*1.22,rnd()*6.28,0]);
-  }
+  shade.push([x,.085,z,crownScale*2.35,crownScale*2.35,0,-Math.PI/2]);
+  const shaftH=height-.75*crownScale;
+  palmTrunks.push([x,shaftH/2,z,1.22,shaftH,0,0]);
+  palmCollars.push([x,shaftH-.15,z,1.22,.54,0,0]);
+  palmCrowns.push([x,shaftH,z,crownScale*1.24,crownScale*1.22,rnd()*6.28,0]);
  }
  function plant(x,y,height,diameter,potIdx,bloomCol){
   const z=-y;
@@ -7538,7 +7718,7 @@ trunk.receiveShadow=crown.receiveShadow=true;crown.castShadow=trunk.castShadow=!
  const nearPlaque=(px,py)=>Math.hypot(px-px0,py-py0)<2.6||Math.hypot(px+58.2,py+121.2)<2.8;
  for(const [coords] of paths){
   if(!isPromenade(coords))continue;
-  along(coords,2.95,(x,y,ux,uy)=>{
+  along(coords,8.6,(x,y,ux,uy)=>{
    for(const side of [-1,1]){
     const offset=side*1.94,px=x-uy*offset,py=y+ux*offset;
     if(nearBench(px,py)||nearPlaque(px,py))continue;
@@ -7548,24 +7728,21 @@ trunk.receiveShadow=crown.receiveShadow=true;crown.castShadow=trunk.castShadow=!
     })))continue;
     if(!reserve(px,py,.27))continue;
     obstacles.push([px,py,.28]);
-    const idx=potSeq++,r=rnd();
-    if(r>.72)addWalkwayPalm(px,py,1.35+rnd()*.55,.54+rnd()*.12,true,idx);
-    else{
-     const tall=r>.48;
-     const bloomCol=!tall&&rnd()>.16?bloomColors[(idx+(side>0?3:0))%bloomColors.length]:null;
-     plant(px,py,tall?1.45+rnd()*.75:.34+rnd()*.32,tall?1.02:.74,idx,bloomCol);
-    }
+    const idx=potSeq++;
+    plant(px,py,.32+rnd()*.22,.76,idx,bloomColors[idx%bloomColors.length]);
    }
   });
   along(coords,11.2,(x,y,ux,uy)=>{
    for(const side of [-1,1]){
-    const px=x-uy*side*2.62,py=y+ux*side*2.62;
+    const px=x-uy*side*3.68,py=y+ux*side*3.68;
+    const alongAdmin=adminAlong([px,py]);
+    if(alongAdmin>adminRearStair&&alongAdmin<adminLength+8&&Math.abs(adminAcross([px,py]))<5)continue;
     if(nearBench(px,py)||!inCampus(px,py)||inBuilding(px,py,1.1)||nearLane(px,py,1.8))continue;
     if(Math.hypot(px-6.78,py+104.85)<10.2)continue;
-    if(pts.some(t=>Math.hypot(t.x-px,t.y-py)<2.2)||lamps.some(([lx,ly])=>Math.hypot(lx-px,ly-py)<1.8))continue;
+    if(pts.some(t=>Math.hypot(t.x-px,t.y-py)<1.35)||lamps.some(([lx,ly])=>Math.hypot(lx-px,ly-py)<1.3))continue;
     if(!reserve(px,py,.36))continue;
-    obstacles.push([px,py,.24]);
-    addWalkwayPalm(px,py,3.7+rnd()*1.5,.92+rnd()*.24,false,0);
+    obstacles.push([px,py,.31]);
+    addWalkwayPalm(px,py,7.2+rnd()*2.4,1.31+rnd()*.26);
    }
   });
  }
@@ -7581,7 +7758,7 @@ trunk.receiveShadow=crown.receiveShadow=true;crown.castShadow=trunk.castShadow=!
     const a=h+angOff,px=fcx+(fr+radOff)*Math.cos(a),py=fcy+(fr+radOff)*Math.sin(a);
     if(!inBuilding(px,py,1.0)&&!nearLane(px,py,1.65)&&reserve(px,py,.36)){
      obstacles.push([px,py,.25]);
-     addWalkwayPalm(px,py,ph,.96,false,0);
+     addWalkwayPalm(px,py,ph+3.1,1.24);
     }
    }
   }
@@ -7825,7 +8002,7 @@ const indoorMenu=document.getElementById('enter-building');
 for(const {id,name} of indoorLayouts.values())indoorMenu.add(new Option(name,String(id)));
 const startInside=document.getElementById('start-inside');
 indoorMenu.onchange=()=>{
- if(startInside.checked)jumpInside(indoorMenu.value);
+ if(startInside.checked||indoorLayouts.get(Number(indoorMenu.value))?.previewOnly)jumpInside(indoorMenu.value);
  else jumpToEntrance(indoorMenu.value);
  indoorMenu.value='';
  indoorMenu.blur();
@@ -8142,7 +8319,16 @@ function goTo(name){
   pitch=Math.atan2(4.65,range);return;
  }
  const fitted=indoorLayouts.get(e[1].id);
- if(fitted){
+ if(fitted&&!fitted.previewOnly){
+  if(fitted.type==='residence'){
+   const entrance=fitted.world(0,-1.4);
+   for(const setback of [12,9,6,3,1.4]){
+    const preview=fitted.world(0,-setback);
+    if(!canSpawn(...preview)||crossesObstacle(preview,entrance))continue;
+    lookFrom(preview,fitted.world(0,0),2.04);
+    return;
+   }
+  }
   const library=fitted.id===LIBRARY_ID;
   const fashion=fitted.id===952148766;
   const setback=library?Math.min(32,Math.max(17.15,13.8/C.aspect)):fashion?5.36:12;
@@ -8289,7 +8475,7 @@ function nearestNodes(point,limit,avoidSteps){
  const front=endpoint(adminOrigin),rear=endpoint(adminExit);
  if(front!=null&&rear!=null&&!crossesObstacle(adminOrigin,adminExit)){
   const threshold=GN.push(adminOrigin)-1;ADJ.push([]);
-  connect(front,threshold,true);connect(threshold,rear);
+  connect(front,threshold,true);connect(threshold,rear,true);
  }
 }
 const snapEdges=ADJ.flatMap((edges,a)=>edges.filter(([b])=>a<b)
@@ -8428,13 +8614,13 @@ function findTarget(name){
  // Finish on the exterior apron. A ground-level line cannot reach the
  // elevated Library door, so end beside a flight and explain the last leg.
  if(fitted&&building.id===5260165)return {point:fitted.world(4.5,-8.4),mapped:true,stairsAhead:true};
- if(fitted&&building.id!==adminPassage.id)return {point:fitted.world(0,-1.4),mapped:true,building:true};
+ if(fitted&&!fitted.previewOnly&&building.id!==adminPassage.id)return {point:fitted.world(0,-1.4),mapped:true,building:true};
  const door=GATES.filter(g=>g.t==='door'&&edgeDistance(P(g.c))<1)
   .sort((a,b)=>Number(b.main)-Number(a.main))[0];
  if(door){
   const [x,y]=P(door.c),[dx,dy]=door.d;
   if(isAdminPassageGate(door))return {
-   point:adminOrigin,mapped:true,note:'Ends at the forecourt passage through Admin Block.'
+   point:adminOrigin,mapped:true,note:'Ends inside the Admin passage. There are steps at both ends.'
   };
   for(const d of [1.35,-1.35]){
    const p=[x-dy*d,y+dx*d];
@@ -8921,7 +9107,7 @@ R.domElement.addEventListener('pointerup',e=>{if(walk||!down||Math.hypot(e.clien
  const height=H(f)+added*(H(f)/FL(f)-.07);
  const basis=LOCAL[f.id]?.height?'Locally edited height':placeData.heightBasis[f.id];
  el.innerHTML='<b>'+escapeText((mm.name??p.name)||'Unnamed building')+'</b><br>'+height.toFixed(1)+' m modelled · '+(FL(f)+added)+' levels'+(added?' · approximate upper setback':'')+'<br>'+escapeText(basis);
- if(indoorLayouts.has(f.id)){
+ if(indoorLayouts.has(f.id)&&!indoorLayouts.get(f.id).previewOnly){
   const button=document.createElement('button');
   button.textContent='Walk to entrance';
   button.addEventListener('click',()=>jumpToEntrance(f.id));
