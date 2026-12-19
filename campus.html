@@ -66,16 +66,18 @@ body.walking:not(.navopen):not(.ar) #portal-cue:not([hidden]){display:flex;align
 #interior .indoor-note{color:#f0cd94;font-size:12px;font-weight:500}
 #interior .indoor-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 #interior select,#interior button,#floor-dialog button,#floor-dialog select,#enter-building{font:600 13px system-ui;color:#183f35;background:#f4f3e9;border:1px solid #b8c6b7;padding:8px;border-radius:7px;min-height:40px}
-#interior select{max-width:149px}
+#interior select{max-width:100%;flex:1 1 130px;min-width:0;text-overflow:ellipsis}
 #interior #toggle-interior{display:flex;justify-content:space-between;align-items:center;gap:13px;width:100%;padding:0;min-height:32px;color:inherit;background:transparent;border:0;text-align:left}
 #toggle-interior:after{content:'−';font-size:19px}
 #toggle-interior[aria-expanded=false]:after{content:'+'}
-#interior.compact>:is(.indoor-actions,#room-cue){display:none}
+#interior.compact .indoor-actions,#interior.compact:has(#room-cue:not(:empty)) .indoor-note{display:none}
 #interior.compact{padding-block:4px}
 body.indoor:has(#drawer:not([hidden])) #interior{display:none}
 #room-cue{margin:6px 0 0;font-size:13px;font-weight:500}
 #room-cue:empty,body.indoor #hud,body.indoor #navopen,body.ar #interior,body.ar #portal-cue,body.navopen #portal-cue,body.navopen #interior{display:none}
-#floor-dialog{box-sizing:border-box;color:#193f36;background:#f2eee1;border:0;border-radius:12px;width:min(470px,calc(100vw - 22px));padding:15px;z-index:8;position:fixed;top:76px;font:14px system-ui;box-shadow:0 8px 45px #0d251f99;max-height:calc(100dvh - 94px);overflow:auto}
+#floor-dialog{box-sizing:border-box;color:#193f36;background:#f2eee1;border:0;border-radius:12px;width:min(470px,calc(100vw - 22px));padding:15px;z-index:8;position:fixed;inset:0;margin:auto;font:14px/1.4 system-ui;box-shadow:0 8px 45px #0d251f99;max-height:calc(100dvh - 18px);overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+#floor-dialog::backdrop{background:#0925218f}
+#plan-hint{margin:10px 0 0}
 #research-dialog{color:#183f35;background:#f5f3e9;border:0;border-radius:12px;width:min(510px,calc(100vw - 24px));max-height:85dvh;overflow:auto;box-sizing:border-box;touch-action:pan-y;padding:16px;font:14px/1.45 system-ui}
 #research-dialog::backdrop{background:#092521a3}#research-dialog h2{font-size:19px;margin:0}
 #research-dialog a{color:#125c49}#research-dialog article{padding:10px 0;border-top:1px solid #bfcac1}#research-dialog p{margin:5px 0 10px}
@@ -86,6 +88,12 @@ body.indoor:has(#drawer:not([hidden])) #interior{display:none}
 #floor-dialog>div{display:flex;justify-content:space-between;align-items:center}
 #floor-plan:focus-visible,#mm:focus-visible{outline:3px solid #fbbe39;outline-offset:3px}
 #floor-plan{cursor:crosshair;display:block;max-width:100%;height:auto;margin:8px auto 0;border-radius:7px}
+@media(max-height:640px) and (min-width:500px){
+ #floor-dialog[open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(165px,200px);grid-template-rows:auto auto 1fr;gap:10px 14px;width:min(658px,calc(100vw - 20px),calc(100dvh + 196px));padding:12px}
+ #floor-dialog>div{gap:6px}
+ #floor-plan{grid-column:1;grid-row:1/4;width:100%;margin:auto}
+ #plan-hint{margin:0}
+}
 #enter-building{width:100%;margin-top:4px}
 #drawer .reduce{display:block;margin:5px 0;color:#264b43}
 #p:not(.w) #player-view{display:none}
@@ -110,6 +118,12 @@ body.ar #toggle-hud{display:none}
  body.navopen #p{z-index:3}
  #p #drawer{top:102px;max-height:calc(100dvh - 114px)}
  #hud,#portal-cue{max-width:calc(100vw - 120px)}
+}
+@media(max-height:460px) and (min-width:500px){
+ #interior{top:10px;width:min(390px,calc(100vw - 204px));max-height:calc(100dvh - 82px);overflow:auto;touch-action:pan-y}
+ body.indoor:not(.hud-hidden) #toggle-hud{top:65px;left:auto;right:12px}
+ #interior .indoor-actions{gap:4px;margin-top:5px}
+ #interior button,#interior select{padding:6px;min-height:36px}
 }
 #hold-walk{display:none;position:fixed;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));z-index:5;min-height:48px;border:1px solid #ffffff80;border-radius:24px;background:#123a34ed;color:#fff;padding:0 16px;font:650 14px system-ui;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #hold-walk:active{background:#266d61}
@@ -1320,15 +1334,15 @@ const InteriorLayout = (() => {
     12824490: {name:'Central Workshop · fitting hall preview',room:'Fitting hall preview',type:'workshop',previewOnly:true},
     5260165: {name:'Library Block', room:'Stacks & reading hall', upperRoom:'Central Computer Centre & Digital Library', type:'library', levels:2, hasLift:true},
     12821731: {name:'Block 4', academicWing:true, room:'Electronics lab preview', upperRoom:'VLSI lab preview', type:'classroom', furnishing:'electronics', upperType:'vlsi', levels:2, hasLift:true},
-    12821733: {name:'Connecting Block', room:'Classroom 110', upperRoom:'Mini Auditorium', type:'classroom', upperType:'mini-auditorium', levels:2, hasLift:true},
-    12821732: {name:'Block 5', academicWing:true, room:'Computer lab study', upperRoom:'Table Tennis & Gym previews', type:'classroom', furnishing:'computer', upperType:'gym', levels:2, hasLift:true},
+    12821733: {name:'Connecting Block', room:'Classroom 110', upperRoom:'Mini Auditorium', type:'classroom', upperType:'mini-auditorium', upperAisle:[.58,7.36], levels:2, hasLift:true},
+    12821732: {name:'Block 5', academicWing:true, room:'Computer lab study', upperRoom:'Gym', type:'classroom', furnishing:'computer', upperType:'gym', levels:2, hasLift:true},
     12824489: {name:'Block 6', academicWing:true, room:'Process Control lab preview', upperRoom:'Engineering Drawing & CAD preview', type:'classroom', furnishing:'robotics', levels:2, hasLift:true},
     352511730: {name:'Admin Block', room:'Visitor reception', type:'reception', hasLift:true},
     952148762: {name:'Lecture Theatre Complex', room:'Lecture hall study', type:'auditorium', hasLift:true},
     952148763: {name:'Students’ Centre', room:'Dining hall', type:'canteen'},
-    952148764: {name:'Smart Class', room:'Smart Classroom S-01', upperRoom:'Interactive Seminar Hall', type:'smartclass', levels:2, hasLift:true},
-    952148794: {name:'Training and Placement Building', room:'T&P Briefing & Reception', upperRoom:'Placement Interview Cabins', type:'tp', levels:2, hasLift:true},
-    952148766: {name:'Fashion Technology Block', room:'Apparel Design Studio', upperRoom:'Textile & Pattern Lab', type:'studio', levels:2, hasLift:true},
+    952148764: {name:'Smart Class', room:'Smart Classroom S-01', upperRoom:'Interactive Seminar Hall', type:'smartclass', upperAisle:[.96,7.36], levels:2, hasLift:true},
+    952148794: {name:'Training and Placement Building', room:'T&P Briefing & Reception', upperRoom:'Placement Interview Cabins', type:'tp', upperAisle:[1.16,8.6], levels:2, hasLift:true},
+    952148766: {name:'Fashion Technology Block', room:'Apparel Design Studio', upperRoom:'Textile & Pattern Lab', type:'studio', upperAisle:[.86,8.18], levels:2, hasLift:true},
     989260092: {name:'Shopping Complex', room:'Stationery & Kendriya Bhandar', type:'shopping', door:{c:[77.0374235,28.6123246],d:[.9985,.054],w:3.5,t:'door',main:false,name:'Shopping Complex entrance'}}
   };
   const radius = .24;
@@ -1336,6 +1350,8 @@ const InteriorLayout = (() => {
   const storey = 3.45;
   const doorHalf = 1.29;
   const doorTop = 2.58;
+  const roomHalf=.91,upperHalf=.96;
+  const leafWidth=doorHalf-.034,hingeZ=-.24,doorSwing=1.51;
   const steps = 19;
   const clamp = (x,a,b) => Math.min(b,Math.max(a,x));
 
@@ -1383,9 +1399,12 @@ const InteriorLayout = (() => {
         const upperPartition=upper?
           (profile.academicWing?Math.max(depth-upperRoomDepth,stair.z1+1.16):depth-upperRoomDepth):null;
         const recreation=upper&&profile.upperType==='gym'?{
-          side:1.31,front:3.48,divider:7.07,doors:[5.21,8.00],doorHalf:.81
+          side:1.31,front:2.75,divider:7.07,doors:[5.21,8.00],doorHalf:.81
         }:null;
-        const upperTarget=upper?(recreation?[recreation.side+.57,recreation.doors[1]]:[roomDoor,upperPartition+.71]):null;
+        // Some upper floors have the named activity beside the stair aisle.
+        // Only the two study desks are behind their rear partition.
+        const upperTarget=!upper?null:recreation?[recreation.side+.57,recreation.doors[1]]:
+          profile.upperAisle??[roomDoor,upperPartition+.71];
         let theatre=null;
         if(profile.type==='auditorium'){
           const rows=10,firstRow=partition+2.74,pitch=(depth-1.31-firstRow)/(rows-1);
@@ -1395,6 +1414,50 @@ const InteriorLayout = (() => {
       }
     }
     return null;
+  }
+
+  // The selector and the walking guide must agree on the room and the door.
+  function roomDestinations(l) {
+    const result={room:{name:l.room,level:0,target:[l.roomDoor,l.partition+.71],entry:[roomHalf-radius,.48]}};
+    if(l.recreation){
+      const entry=[.40,l.recreation.doorHalf-radius];
+      result['table-tennis']={name:'Table tennis',level:1,target:[l.recreation.side+.57,l.recreation.doors[0]],entry};
+      result.upper={name:l.upperRoom,level:1,target:l.upperTarget,entry};
+    }else if(l.upper){
+      result.upper={name:l.upperRoom,level:1,target:l.upperTarget};
+      if(!l.upperAisle)result.upper.entry=[upperHalf-radius,.48];
+    }
+    if(l.theatre)result['theatre-back']={name:'Back of lecture theatre',level:0,target:[l.theatre.aisle,l.depth-.61]};
+    result.exit={name:l.previewOnly?'Preview entrance':'Campus exit',level:0,target:[0,.48],entrance:true,
+      arrival:l.previewOnly?'Use Exit tour to return to campus.':'Exit through the glass doors.'};
+    return result;
+  }
+
+  function atDestination(destination,x,z,level){
+    if(level!==destination.level)return false;
+    // A doorway spans both leaves. Walking up to either one should be
+    // enough, even when the entrance is the closed end of a preview.
+    if(destination.entrance)return Math.abs(x)<doorHalf-radius && z<.96;
+    const [u,v]=destination.target;
+    // Use the clear width inside each doorway. Marked points and open
+    // aisles still need a close approach to the precise chosen position.
+    if(destination.entry)return Math.abs(x-u)<=destination.entry[0]&&Math.abs(z-v)<=destination.entry[1];
+    return Math.hypot(x-u,z-v)<.48;
+  }
+
+  function routeSide(l,x,z,yaw,path){
+    // Describe the next metre, since the destination itself may be behind a wall.
+    // Ignore the small grid offset and the previous step on a cached route.
+    const point=path.find(([u,v])=>(u-x)**2+(v-z)**2>=1)??path.at(-1);
+    if(!point)return '';
+    const dx=point[0]-x,dz=point[1]-z,distance=Math.hypot(dx,dz);
+    if(distance<.5)return '';
+    const [wx,wy]=l.world(x,z);
+    const [u,v]=l.local(wx-Math.sin(yaw),wy+Math.cos(yaw));
+    const ahead=((u-x)*dx+(v-z)*dz)/distance;
+    if(ahead<-.72)return 'behind you';
+    if(ahead>.46)return '';
+    return (v-z)*dx>(u-x)*dz?'on your left':'on your right';
   }
 
   // Describe the visible flights and the walkable slope with the same geometry.
@@ -1431,15 +1494,18 @@ const InteriorLayout = (() => {
     add(-half+.04,-doorHalf,.015,.24,0,floorY+storey);
     add(doorHalf,half-.04,.015,.24,0,floorY+storey);
     add(-doorHalf,doorHalf,-.23,.24,doorTop,floorY+storey);
-    doorway(partition,roomDoor,.91,floorY,floorY+storey-.17);
+    doorway(partition,roomDoor,roomHalf,floorY,floorY+storey-.17);
     if (stair) {
+      // The glass entrance exists downstairs only. Keep the eye clear of
+      // the upper front lining, including when looking back at the doorway.
+      add(-half,half,.215,.305,floorY+storey,floorY+2*storey);
       const guard=layout.academicWing?'stairGuard':'rail';
       add(stair.x0+.03,stair.x0+.09,stair.z0,stair.z1,floorY,floorY+storey+1.08,guard);
       add(stair.x1-.07,stair.x1+.07,stair.z0,stair.z1,floorY,floorY+storey-.17,layout.academicWing?'stairGuard':'stair');
       add(stair.x0,stair.x1,stair.z1-.03,stair.z1+.07,floorY,floorY+storey-.08,'stair');
       add(stair.x1-.07,stair.x1+.07,stair.z0,stair.z1,floorY+storey,floorY+storey+.94,guard);
       add(stair.x0,stair.x1,stair.z0-.07,stair.z0+.07,floorY+storey,floorY+storey+.94,guard);
-      doorway(upperPartition,roomDoor,.96,floorY+storey,floorY+2*storey-.16);
+      doorway(upperPartition,roomDoor,upperHalf,floorY+storey,floorY+2*storey-.16);
     }
     if(recreation){
       const {side,front,divider,doors,doorHalf}=recreation;
@@ -1471,15 +1537,27 @@ const InteriorLayout = (() => {
   }
 
   function hits(x,z,foot,obstacles) {
-    return obstacles.some(o=>o.low<foot+1.82&&o.high>foot+.25&&
-      Math.hypot(x-clamp(x,o.x0,o.x1),z-clamp(z,o.z0,o.z1))<radius);
+    for(const o of obstacles){
+      if(o.low>=foot+1.82||o.high<=foot+.25||
+         x<=o.x0-radius||x>=o.x1+radius||z<=o.z0-radius||z>=o.z1+radius)continue;
+      const dx=x-clamp(x,o.x0,o.x1),dz=z-clamp(z,o.z0,o.z1);
+      if(dx*dx+dz*dz<radius*radius)return true;
+    }
+    return false;
   }
 
-  function step(layout,x,z,current,doorOpen,obstacles) {
+  function step(layout,x,z,current,openness,obstacles) {
     if (Math.abs(x)>layout.half-radius || z>layout.depth-radius) return null;
-    if (z<.35 && (current>1 || Math.abs(x)>doorHalf-radius || !doorOpen)) return null;
-    // The glass leaves swing inwards. Include their full-open tips.
-    if(doorOpen&&z<1.35&&Math.hypot(Math.abs(x)-1.214,z-clamp(z,-.24,1.014))<radius+.04)return null;
+    if(layout.previewOnly)openness=0;
+    if(z<.35 && (current>1||Math.abs(x)>doorHalf-radius||openness<=.83))return null;
+    // The planner supplies fully open doors. For actual walking, test the
+    // current angle against the same hinges as the animated entrance.
+    if(current<1 && z<1.4 && openness>.01){
+      const angle=openness*doorSwing,dx=-Math.cos(angle),dz=Math.sin(angle);
+      const u=Math.abs(x)-doorHalf,v=z-hingeZ;
+      const t=clamp(u*dx+v*dz,0,leafWidth);
+      if(Math.hypot(u-dx*t,v-dz*t)<radius+.05)return null;
+    }
     const foot=altitude(layout,x,z,current);
     if(Math.abs(foot-current)>.26 || hits(x,z,foot,obstacles))return null;
     return foot;
@@ -1487,11 +1565,15 @@ const InteriorLayout = (() => {
 
   const floorGrids=new WeakMap(),neighbors=[[-1,0],[1,0],[0,-1],[0,1]];
   function roomGrid(l,obstacles,level) {
-    const s=l.stair,spacing=.32,nx=Math.floor((l.half*2-.6)/spacing)+1,nz=Math.floor((l.depth-.6)/spacing)+1;
-    const foot=floorY+storey*level,east=-l.half+.30;
-    const coords=i=>[east+(i%nx)*spacing,.30+Math.floor(i/nx)*spacing];
-    const valid=(x,z)=>step(l,x,z,l.theatre?altitude(l,x,z,foot):foot,true,obstacles)!==null&&
-      (!s||x<s.x0-radius||x>s.x1+radius||z<s.z0-radius||z>s.z1+(level?0:radius));
+    // A chair back can leave only 15–20 cm of valid centre positions.
+    // Sample symmetrically so the two outer aisles get the same clearance.
+    const s=l.stair,margin=radius+.03,spacing=.15;
+    const width=2*(l.half-margin),depth=l.depth-2*margin;
+    const nx=Math.ceil(width/spacing)+1,nz=Math.ceil(depth/spacing)+1;
+    const foot=floorY+storey*level,sx=width/(nx-1),sz=depth/(nz-1);
+    const coords=i=>[-width/2+(i%nx)*sx,margin+Math.floor(i/nx)*sz];
+    const valid=(x,z)=>(!s||x<s.x0-radius||x>s.x1+radius||z<s.z0-radius||z>s.z1+(level?0:radius))&&
+      step(l,x,z,l.theatre?altitude(l,x,z,foot):foot,true,obstacles)!==null;
     const cells=new Uint8Array(nx*nz),links=new Uint8Array(cells.length);
     for(let i=0;i<cells.length;i++)cells[i]=valid(...coords(i));
     for(let i=0;i<cells.length;i++){
@@ -1500,7 +1582,7 @@ const InteriorLayout = (() => {
       for(const [direction,bit] of [[1,1],[3,4]]){
         const [dx,dz]=neighbors[direction],j=i+dx+dz*nx;
         if(x+dx>=nx||z+dz>=nz||!cells[j])continue;
-        if(valid(u+dx*spacing/2,v+dz*spacing/2)){
+        if(valid(u+dx*sx/2,v+dz*sz/2)){
           links[i]|=bit<<1;
           links[j]|=bit;
         }
@@ -1571,7 +1653,8 @@ const InteriorLayout = (() => {
     return {position,target,floor,pitch:Math.atan2(aim-floor-1.65,Math.hypot(target[0]-x,target[1]-z))};
   }
 
-  return {profiles,fit,roomView,walls,stairParts,altitude,hits,step,floorRoute,radius,floorY,storey,doorHalf,doorTop,steps};
+  return {profiles,fit,roomDestinations,atDestination,routeSide,roomView,walls,stairParts,altitude,hits,step,floorRoute,
+    radius,floorY,storey,doorHalf,doorTop,leafWidth,hingeZ,doorSwing,steps};
 })();
 if (typeof module !== 'undefined') module.exports=InteriorLayout;
 </script><script>// Each frond has its own bent midrib and two sloping halves. A shared mask
@@ -4886,6 +4969,10 @@ function buildInterior(layout) {
   };
   const solids=InteriorLayout.walls(layout);
   const floorPlans=new Map();
+  const cylinders=[];
+  function cylinder(key,x,y,z,radius,length,axis='y'){
+    cylinders.push({key,x,y,z,radius,length,axis});
+  }
   const add=(material,x,y,z,w,h,d)=> {
     if(w<=0||h<=0||d<=0)return;
     if (!pieces.has(material)) pieces.set(material,[]);
@@ -5015,7 +5102,8 @@ function buildInterior(layout) {
     g.fillStyle=library?'#202622':'#786d60';g.fillRect(0,0,2,h);g.fillRect(0,0,w,2);
  },{rep:[1,1]});
   const floorMat=new THREE.MeshStandardMaterial({
-    map:terrazzo,roughness:type==='library'?.43:layout.furnishing==='electronics'?.51:.69,
+    map:terrazzo,color:academicWing?0xd3d3cf:0xffffff,
+    roughness:type==='library'?.43:layout.furnishing==='electronics'?.51:.69,
     metalness:type==='library'?.09:0,emissive:type==='library'?0x2b332e:0x756958,emissiveIntensity:.18
   });
   function paving(x0,x1,z0,z1,y) {
@@ -5084,12 +5172,22 @@ function buildInterior(layout) {
         add('metal',x,y+.48,stair.z1,.046,.96,.048);
       add('granite',edge,y+.039,z,.14,.078,stair.z1-stair.z0);
     }
-    label(recreation?'Upper corridor':layout.upperRoom,'Illustrative interior',roomDoor,floorY+storey+2.75,upperPartition-.144,2,.6,Math.PI);
-    label('Stairs up','Level 1',-half+1.14,2.4,2.45,1.48,.49,Math.PI);
-    label('Stairs down','Ground floor',-half+.95,floorY+storey+2.18,academicWing?upperPartition-.124:depth-.08,1.43,.47,Math.PI);
+    const rearDoor=layout.upperAisle||recreation?'Study desks':type==='library'?'Digital Library':layout.upperRoom;
+    label(rearDoor,'Illustrative interior',roomDoor,floorY+storey+2.75,upperPartition-.144,2,.6,Math.PI);
+    // Hang a sign clear of the bottom step. Keep the upper landing marker
+    // facing the ascent and put descent directions on the corridor guard.
+    const signZ=stair.z0-.25,signY=floorY+2.69,upperY=floorY+storey;
+    add('metal',x,signY,signZ,1.53,.52,.045);
+    for(const side of [-1,1])add('steel',x+side*.54,signY+.43,signZ,.024,.36,.024);
+    label('Stairs up','Upper floor',x,signY,signZ-.024,1.48,.48,Math.PI);
+    label('Ground floor',layout.name,x,signY,signZ+.024,1.48,.48);
+    if(layout.upperAisle)label(layout.upperRoom,'Upper floor',x+.39,upperY+2.10,upperPartition-.135,2.52,.59,Math.PI);
+    else label('Upper floor',layout.name,x,upperY+2.10,upperPartition-.135,1.50,.49,Math.PI);
+    const end=stair.z1-.78;
+    add('metal',stair.x1+.101,upperY+.71,end,.058,.45,1.36);
+    label('Stairs down','Ground floor',stair.x1+.133,upperY+.71,end,1.31,.42,Math.PI/2);
   }
   slab(-half,half,.23,depth,floorY+storey*(upper?2:1),'ceiling');
-  if (upper) add('paint',0,floorY+storey*1.5,.26,half*2,storey,.091);
   const chairShells=[],chairFrames=[];
   function readingChair(x,y,z,side) {
     chairShells.push([x,y+.46,z,.222,.053,.215,0]);
@@ -5163,8 +5261,9 @@ function buildInterior(layout) {
       add('panel',side,y+.47,end-.129,panelWidth,.94,.033);
       add('granite',side,y+.082,end-.153,panelWidth,.162,.061);
       add('trim',side,y+.95,end-.155,panelWidth,.045,.052);
-      add('grain',side,y+1.80,end-.135,1.94,.73,.061);
-      label(layout.name,department,side,y+1.80,end-.168,1.84,.63,Math.PI);
+      const signX=level&&recreation?(stair.x1+roomDoor-.96)/2:side;
+      add('grain',signX,y+1.80,end-.135,1.94,.73,.061);
+      label(layout.name,department,signX,y+1.80,end-.168,1.84,.63,Math.PI);
       if(layout.furnishing==='computer'&&level===0){
         // Covered IT teaching gallery shown in the main-campus practical vlog.
         for(const z of [2.27,4.19,6.11,8.03]){
@@ -5263,7 +5362,8 @@ function buildInterior(layout) {
     solids.push({x0:-.46,x1:-.24,z0:10.68,z1:12.62,low:floorY+1.05,high:floorY+2.14});
     label('Stacks ← | → Reading','Library zones',-.45,floorY+2.30,11.65,1.65,.34,-Math.PI/2);
     label('← Stacks | Reading →','Library zones',-.24,floorY+2.30,11.65,1.65,.34,Math.PI/2);
-    for(const rz of [partition+1.48,depth-1.38]){
+    // Leave a cross aisle between the chair backs to reach the window side.
+    for(const rz of [partition+1.35,depth-1.13]){
       table(2.72,rz,floorY,1.88,.88);
       add('paper',2.48,floorY+.786,rz+.02,.21,.024,.26);
       add('indigo',3.02,floorY+.81,rz+.10,.18,.071,.26);
@@ -5303,12 +5403,13 @@ function buildInterior(layout) {
       const ccnPod=(px,pz,pw)=>{
         for(const side of [-1,1]){
           const edge=px+side*(pw/2-.055);
-          solid('mahogany',edge,y,pz,.092,.73,1.12);
+          // One collision volume below covers the whole pod, including legs.
+          add('mahogany',edge,y+.365,pz,.092,.73,1.12);
           add('ccnFrame',edge,y+.79,pz,.052,.064,1.15);
           add('frosted',edge,y+1.025,pz,.031,.42,1.12);
           add('ccnFrame',edge,y+1.254,pz,.057,.035,1.15);
         }
-        solid('mahogany',px,y+.71,pz,pw,.065,1.12);
+        add('mahogany',px,y+.7425,pz,pw,.065,1.12);
         add('mahogany',px,y+.68,pz,pw-.08,.21,.050);
         add('ccnFrame',px,y+.858,pz,pw-.04,.050,.065);
         add('frosted',px,y+1.059,pz,pw-.06,.37,.036);
@@ -5341,13 +5442,15 @@ function buildInterior(layout) {
       solid('graphite',-2.25,y,1.42,.82,2.05,.64);
       add('steel',-2.25,y+1.02,1.76,.74,1.82,.03);
       add('labBlue',-2.45,y+1.55,1.78,.12,.06,.02);
-      label('Central Computer Centre','Workstations',1.2,y+2.58,.28,2.25,.46,0);
-      stack(half-.42,depth-1.40,y,2.24,false);
+      label('Central Computer Centre','Workstations',1.2,y+2.58,.319,2.25,.46,0);
+      // Keep the terminal bench against the wall and the bookcase beside it.
+      stack(half-2.02,depth-1.12,y,1.69,true);
     }
   } else if(type==='auditorium'){
     // References V004–V018 show three seating banks and two pale stepped aisles.
     const {rows,pitch,firstRow,aisle,aisleHalf}=layout.theatre;
-    const banks=[[-half+.48,-aisle-aisleHalf],[-aisle+aisleHalf,aisle-aisleHalf],[aisle+aisleHalf,half-.48]];
+    const outerWidth=.73;
+    const banks=[[-half+outerWidth,-aisle-aisleHalf],[-aisle+aisleHalf,aisle-aisleHalf],[aisle+aisleHalf,half-outerWidth]];
     for(let row=0;row<rows;row++){
       const z=firstRow+row*pitch,y=InteriorLayout.altitude(layout,0,z,floorY),riser=y-floorY;
       const rowEdge=z-pitch/2;
@@ -5374,7 +5477,6 @@ function buildInterior(layout) {
         }
       }
       for(const side of [-1,1]){
-        const outerWidth=.48;
         add('granite',side*(half-outerWidth/2),(floorY+y)/2,(rowEdge+rowEnd)/2,outerWidth,riser,rowEnd-rowEdge);
         add('ivory',side*aisle,(floorY+y)/2+.005,(rowEdge+rowEnd)/2,aisleHalf*2,riser+.01,rowEnd-rowEdge);
         // Reference views show a contrasting edge on each pale stair tread.
@@ -5508,11 +5610,12 @@ function buildInterior(layout) {
         solid('graphite',x,floorY,partition+1.55,.92,.34,1.96);
         add('blue',x,floorY+.394,partition+1.55,.94,.14,1.92);
         add('ivory',x,floorY+.504,partition+2.16,.66,.09,.40);
-        table(x,depth-.69,floorY,1.21,.62,false);
-        const cabinetX=side*(half-.31),z=partition+3.70;
-        solid('panel',cabinetX,floorY,z,.61,1.96,1.19);
+        const deskZ=depth-.815,deskDepth=.54;
+        table(x,deskZ,floorY,1.21,deskDepth,false);
+        const cabinetX=side*(half-.39),z=deskZ-deskDepth/2-.575;
+        solid('panel',cabinetX,floorY,z,.61,1.96,1.04);
         for(const e of [-1,1]){
-          add('ivory',cabinetX-side*.321,floorY+1,z+e*.29,.06,1.83,.54);
+          add('ivory',cabinetX-side*.321,floorY+1,z+e*.255,.06,1.83,.49);
           add('steel',cabinetX-side*.361,floorY+.99,z+e*.081,.037,.15,.027);
         }
       }
@@ -5525,7 +5628,7 @@ function buildInterior(layout) {
     }else{
       // The Raman footage shows long mess tables and tall barred openings.
       for(const side of [-1,1]){
-        const x=side*(half-1.25),z=depth-2.04;
+        const x=side*(half-1.25),z=depth-2.21;
         table(x,z,floorY,.77,2.96,false);
         for(const offset of [-.68,.68]){
           solid('dark',x+offset,floorY+.39,z,.29,.08,2.80);
@@ -5598,9 +5701,11 @@ function buildInterior(layout) {
         }
       }
     }
-    const tableOffset=half*.56;
-    for(const x of [-tableOffset,tableOffset])for(const z of furnishings==='electronics'?[]:[partition+1.07,partition+2.44]){
-      const span=furnishings==='robotics'?2.34:Math.min(3.42,half*.653);
+    const tableOffset=furnishings==='robotics'?2:half*.56;
+    const rows=furnishings==='electronics'?[]:furnishings==='robotics'?[1.5,3.17]:[1.07,2.44];
+    for(const x of [-tableOffset,tableOffset])for(const offset of rows){
+      const z=partition+offset;
+      const span=furnishings==='robotics'?2.12:Math.min(3.42,half*.653);
       table(x,z,floorY,span,.6,false);
       // Keep a clear central aisle and leave the cross aisle at the rear.
       add(furnishings==='computer'?'labBlue':'grain',x,floorY+.52,z+.243,span-.125,.3,.039);
@@ -5661,14 +5766,28 @@ function buildInterior(layout) {
       const benchX=-half+.41,benchZ=(partition+depth)/2;
       table(benchX,benchZ,floorY,.68,depth-partition-.74,false);
       add('deskOak',benchX,floorY+.786,benchZ,.715,.025,depth-partition-.71);
+      // The Room 010 photographs show dark drapes pulled back behind
+      // deep CRT housings, with the trainer uprights on the same bench.
+      cylinder('steel',benchX-.155,floorY+2.79,benchZ,.017,depth-partition-.74,'z');
+      for(const side of [-1,1])for(let j=0;j<9;j++){
+        const z=benchZ+side*(1.82-j*.087);
+        add(j%2?'mahogany':'woodAcoustic',benchX-.16+(j%2)*.028,floorY+1.994,z,.063,1.59,.093);
+      }
       for(const dz of [-1.02,.39]){
         const z=benchZ+dz;
-        add('metal',benchX-.07,floorY+1.015,z,.21,.428,.40);
-        add('graphite',benchX+.048,floorY+1.024,z,.037,.377,.349);
-        add('labBlue',benchX+.071,floorY+1.036,z,.012,.296,.27);
+        cylinder('seatPad',benchX+.04,floorY+.823,z,.149,.048);
+        add('graphite',benchX-.037,floorY+1.034,z,.222,.306,.298);
+        add('seatPad',benchX+.084,floorY+1.047,z,.142,.403,.436);
+        add('ccnFrame',benchX+.181,floorY+1.047,z,.062,.398,.432);
+        add('metal',benchX+.215,floorY+1.066,z,.012,.290,.351);
+        add('dark',benchX+.223,floorY+1.066,z,.008,.268,.329);
+        add('green',benchX+.215,floorY+.883,z+.15,.011,.014,.023);
+        for(let i=0;i<5;i++)add('graphite',benchX+.215,floorY+.886,z+.035-i*.024,.011,.010,.015);
         add('graphite',benchX+.09,floorY+.835,z+.43,.34,.073,.256);
-        add('steel',benchX+.04,floorY+1.126,z+.44,.035,.537,.034);
-        add('metal',benchX+.04,floorY+1.392,z+.46,.041,.036,.24);
+        cylinder('steel',benchX+.04,floorY+1.126,z+.44,.014,.537);
+        cylinder('metal',benchX+.04,floorY+1.392,z+.46,.012,.24,'z');
+        cylinder('seatPad',benchX+.04,floorY+1.026,z+.44,.038,.14);
+        for(const side of [-1,1])cylinder('metal',benchX+.04,floorY+1.392,z+.46+side*.11,.025,.022,'z');
       }
       // Retain the separate campus fluid-lab demonstration rig in this preview.
       const x=half-.43,z=depth-1.70;
@@ -5695,23 +5814,30 @@ function buildInterior(layout) {
       for(const side of [-1,1])add('dark',x-.345,floorY+1.375,z+.28+side*.064,.018,.027,.027);
     }
     const board=furnishings==='electronics'?2.38:Math.min(4.62,half*1.19);
+    // Perimeter instruments and stools occupy the usual lectern corner.
+    const lectern=half-(furnishings==='electronics'?2.28:furnishings==='robotics'?.59:.79);
     const boardX=furnishings==='electronics'?-half*.24:0;
-    add('green',boardX,1.93,depth-.087,board,1.36,.17);
+    add(furnishings==='electronics'?'graphite':'green',boardX,1.93,depth-.087,board,1.36,.17);
     for(const side of [-1,1]){
       add('steel',boardX+side*(board/2+.018),1.93,depth-.143,.036,1.427,.087);
       add('steel',boardX,1.93+side*.696,depth-.143,board+.07,.037,.087);
     }
     add('paper',boardX-.74,1.31,depth-.2,.174,.035,.049);
     if(furnishings==='electronics'){
+      // Room 4012 has pale vertical curtains behind the teaching area.
+      add('steel',boardX,2.94,depth-.106,board+1.65,.047,.055);
+      for(const side of [-1,1])for(let i=0;i<8;i++){
+        add(i%2?'ivory':'rib',boardX+side*(board/2+.12+i*.086),1.99,
+          depth-.109-(i%2)*.034,.094,1.86,.067);
+      }
       const x=-half+.79;
       // In the signed room photo the teaching board is exposed and the
       // instrument bench ends beside a separate demonstration table.
       add('grain',x,1.26,depth-.191,1.44,.055,.121);
       for(const offset of [-.53,.53])add('steel',x+offset,1.17,depth-.085,.043,.18,.17);
       add('paint',x,2.55,depth-.20,.46,.18,.028);
-      const tray=half-1.18;
-      add('steel',tray,floorY+.92,depth-.68,.47,.032,.32);
-      add('labBlue',tray,floorY+1.04,depth-.68,.33,.21,.27);
+      add('steel',lectern,floorY+.976,depth-.68,.47,.032,.32);
+      add('labBlue',lectern,floorY+1.097,depth-.68,.33,.21,.27);
     }else if(furnishings==='robotics'){
       const chart=tex(512,288,(g,w,h)=>{
         g.fillStyle='#e8e7d5';g.fillRect(0,0,w,h);
@@ -5734,7 +5860,7 @@ function buildInterior(layout) {
       table(boardX,depth-.93,floorY,1.41,.51,false);
       add('ccnFrame',boardX,floorY+.78,depth-.93,1.46,.026,.535);
     }
-    solid('grain',half-.79,floorY,depth-.65,.7,.96,.66);
+    solid('grain',lectern,floorY,depth-(furnishings==='robotics'?.45:.65),.7,.96,.66);
   } else if(type==='smartclass'){
     for(const x of [-half*.54,half*.54])for(const z of [partition+1.15,partition+2.60]){
       table(x,z,floorY,Math.min(2.76,half*.61),.58,false);
@@ -5787,7 +5913,7 @@ function buildInterior(layout) {
       add('birch',half-.54,floorY+.22+row*.40,roomZ,.48,.04,2.60);
       for(let j=0;j<5;j++)add(boltCols[(row+j)%boltCols.length],half-.54,floorY+.33+row*.40,roomZ-.95+j*.47,.38,.16,.34);
     }
-    for(const mx of [-2.3,2.3]){
+    for(const mx of [-1.66,1.66]){
       const mz=depth-1.12;
       solids.push({x0:mx-.22,x1:mx+.22,z0:mz-.22,z1:mz+.22,low:floorY,high:floorY+1.54});
       add('dark',mx,floorY+.03,mz,.38,.05,.38);
@@ -5866,10 +5992,11 @@ function buildInterior(layout) {
     const y=floorY+storey;
     const vlsi=layout.upperType==='vlsi';
     const cad=layout.furnishing==='robotics';
-    for(const x of (vlsi||cad?[]:type==='library'?[-half+1.23]:[-half+1.23,half-1.13])) {
-      table(x,depth-1.24,y,1.24,.64);
-      add('paper',x-.24,y+.788,depth-1.39,.24,.024,.31);
-      add('burgundy',x+.34,y+.823,depth-1.15,.18,.083,.28);
+    for(const x of (vlsi||cad?[]:type==='library'?[-half+1.42]:[-half+1.42,half-1.42])) {
+      const z=depth-1.06;
+      table(x,z,y,1.24,.64);
+      add('paper',x-.24,y+.788,z-.15,.24,.024,.31);
+      add('burgundy',x+.34,y+.823,z+.09,.18,.083,.28);
     }
     if(type==='library'){
       const x=half-.47,z=depth-1.38,length=2.26;
@@ -5891,25 +6018,39 @@ function buildInterior(layout) {
       // ECE's Room 4015 photograph shows parallel timber computer benches.
       // Keep this reference layout inside the existing illustrative shell.
       const center=(upperPartition+depth)/2+.18,width=.84,length=depth-upperPartition-1.12;
-      for(const x of [-half+3.05,half-2.98,half-1.04]){
+      for(const x of [-half+3.05,half-3.38,half-1.18]){
         table(x,center,y,width,length,false);
         add('deskOak',x,y+.43,center+.10,.07,.56,length-.24);
+        for(const sign of [-1,1]){
+          add('deskOak',x,y+.393,center+sign*(length/2-.074),width-.058,.708,.081);
+          add('seatPad',x,y+.049,center+sign*(length/2-.074),width-.016,.089,.136);
+        }
         for(const fraction of [-.36,-.12,.12,.36]){
           const z=center+fraction*length;
-          add('graphite',x-.08,y+.965,z,.052,.342,.53);
-          add('dark',x-.114,y+.970,z,.018,.269,.450);
-          add('labBlue',x-.126,y+.838,z+.177,.007,.014,.026);
-          add('steel',x-.016,y+.797,z,.258,.032,.223);
-          add('graphite',x-.272,y+.796,z,.136,.021,.31);
-          add('metal',x+.22,y+.45,z+.26,.22,.44,.123);
+          add('seatPad',x-.08,y+1.047,z,.046,.30,.51);
+          add('metal',x-.105,y+1.052,z,.009,.259,.473);
+          add('labBlue',x-.111,y+.911,z+.192,.007,.009,.018);
+          add('seatPad',x-.045,y+.865,z,.053,.15,.07);
+          add('graphite',x-.063,y+.789,z,.198,.023,.203);
+          add('seatPad',x-.272,y+.789,z,.136,.021,.34);
+          for(let j=-2;j<=2;j++)add('metal',x-.272+j*.024,y+.801,z,.016,.006,.308);
+          add('metal',x+.22,y+.46,z+.26,.22,.44,.123);
           add('steel',x+.108,y+.54,z+.26,.015,.012,.060);
-          add('grain',x-.28,y+.796,z+.32,.090,.025,.103);
+          add('seatPad',x-.28,y+.793,z+.251,.090,.033,.060);
           const seatX=x-.70;
-          solids.push({x0:seatX-.205,x1:seatX+.205,z0:z-.215,z1:z+.215,low:y,high:y+.90});
-          add('birch',seatX,y+.47,z,.39,.072,.39);
-          add('birch',seatX-.16,y+.675,z,.078,.393,.405);
-          add('steel',seatX,y+.260,z,.049,.405,.049);
-          for(const dz of [-.145,.145])add('graphite',seatX,y+.075,z+dz,.303,.07,.080);
+          solids.push({x0:seatX-.225,x1:seatX+.217,z0:z-.226,z1:z+.226,low:y,high:y+.97});
+          chairShells.push([seatX,y+.475,z,.217,.051,.226,0],
+            [seatX-.166,y+.745,z,.051,.223,.213,0,.12]);
+          add('seatPad',seatX-.182,y+.531,z,.042,.256,.064);
+          add('seatPad',seatX,y+.414,z,.275,.038,.258);
+          cylinder('steel',seatX,y+.26,z,.026,.32);
+          cylinder('seatPad',seatX,y+.158,z,.045,.185);
+          for(const sign of [-1,1]){
+            add('seatPad',seatX,y+.082,z+sign*.15,.32,.044,.047);
+            for(const end of [-1,1])
+              cylinder('seatPad',seatX+end*.149,y+.038,z+sign*.15,.038,.038,'z');
+          }
+          add('seatPad',seatX,y+.082,z,.054,.052,.34);
         }
       }
       add('panel',0,y+1.84,depth-.042,2.16,.92,.07);
@@ -5918,11 +6059,16 @@ function buildInterior(layout) {
     if(layout.upperType==='mini-auditorium'){
       solids.push({x0:-.58,x1:2.88,z0:2.80,z1:3.10,low:y,high:y+2.60});
       add('woodAcoustic',1.15,y+1.28,2.95,3.4,2.55,.24);
+      add('graphite',1.15,y+1.82,3.078,2.81,1.30,.018);
       display(lessonSlide('Mini Auditorium · Room 206'),1.15,y+1.82,3.09,2.75,1.24,0);
-      solids.push({x0:.70,x1:1.60,z0:3.60,z1:4.16,low:y,high:y+1.12});
-      add('deskOak',1.15,y+.50,3.88,.48,1.0,.36);
-      add('deskOak',1.15,y+1.04,3.88,.84,.08,.50);
-      add('graphite',1.15,y+1.13,3.82,.04,.16,.04);
+      const podiumZ=4.22;
+      solids.push({x0:.70,x1:1.60,z0:podiumZ-.28,z1:podiumZ+.28,low:y,high:y+1.21});
+      add('trim',1.15,y+.036,podiumZ,.65,.072,.45);
+      add('deskOak',1.15,y+.50,podiumZ,.48,1.0,.36);
+      add('deskOak',1.15,y+1.04,podiumZ,.84,.08,.50);
+      add('trim',1.15,y+1.002,podiumZ+.22,.83,.023,.046);
+      cylinder('graphite',1.35,y+1.14,podiumZ-.06,.009,.124);
+      cylinder('seatPad',1.35,y+1.205,podiumZ-.06,.023,.055,'z');
       for(const rz of [5.85,7.35,8.85]){
         const banks=rz<7.1?[[-1.55,2.05],[2.95,2.55]]:[[2.95,2.55]];
         for(const [bx,bw] of banks){
@@ -5930,7 +6076,15 @@ function buildInterior(layout) {
           add('carpetCrimson',bx,y+.43,rz,bw-.08,.09,.40);
           add('carpetCrimson',bx,y+.69,rz+.21,bw-.08,.44,.08);
           add('deskOak',bx,y+.74,rz-.32,bw-.08,.05,.24);
-          for(const s of [-bw*.42,0,bw*.42])add('metal',bx+s,y+.21,rz-.12,.06,.42,.26);
+          for(const s of [-bw*.42,0,bw*.42]){
+            // Both the seat and the writing ledge need a frame underneath.
+            add('metal',bx+s,y+.21,rz,.053,.42,.067);
+            add('metal',bx+s,y+.3575,rz-.32,.043,.715,.048);
+            add('metal',bx+s,y+.043,rz-.104,.067,.086,.544);
+            add('metal',bx+s,y+.384,rz-.16,.047,.045,.34);
+          }
+          for(const side of [-1,1])add('metal',bx+side*bw*.42,y+.566,rz+.154,.04,.34,.048);
+          for(let i=1;i<3;i++)add('burgundy',bx+(i/3-.5)*bw,y+.69,rz+.163,.012,.43,.009);
         }
       }
     }
@@ -5946,29 +6100,51 @@ function buildInterior(layout) {
         label(i===0?'Table Tennis':'Gym','Illustrative room',side-.121,y+2.83,z,1.36,.38,-Math.PI/2);
       }
       // Blue table tennis surface with an open frame and red floor beneath.
-      solids.push({x0:2.46,x1:4.14,z0:3.96,z1:6.74,low:y,high:y+.95});
-      add('sportBlue',3.30,y+.76,5.35,1.54,.045,2.74);
-      add('white',3.30,y+.786,5.35,1.50,.005,2.70);
-      add('sportBlue',3.30,y+.789,5.35,1.44,.005,2.64);
-      add('white',3.30,y+.792,5.35,.02,.005,2.64);
-      add('sportBlue',3.30,y+.86,5.35,1.62,.13,.024);
-      add('burgundy',2.93,y+.80,4.35,.16,.02,.24);
-      add('sportBlue',3.63,y+.80,6.35,.16,.02,.24);
-      for(const lx of [-.64,.64])for(const lz of [-1.18,1.18])add('metal',3.30+lx,y+.37,5.35+lz,.05,.74,.05);
-      // Open-frame Bench Press & Squat Rack
-      solids.push({x0:1.66,x1:3.58,z0:8.35,z1:9.75,low:y,high:y+1.95});
-      for(const sx of [-.56,.56]){
-        add('metal',2.62+sx,y+.96,8.75,.06,1.90,.06);
-        add('metal',2.62+sx,y+.04,8.95,.07,.07,.95);
+      const centerZ=(front+divider)/2;
+      solids.push({x0:2.46,x1:4.14,z0:centerZ-1.39,z1:centerZ+1.39,low:y,high:y+.95});
+      add('sportBlue',3.30,y+.76,centerZ,1.54,.045,2.74);
+      add('white',3.30,y+.786,centerZ,1.50,.005,2.70);
+      add('sportBlue',3.30,y+.789,centerZ,1.44,.005,2.64);
+      add('white',3.30,y+.792,centerZ,.02,.005,2.64);
+      // The white tape, open net and paddles need to read from the side door.
+      for(let i=-31;i<=31;i++)add('gymBlack',3.30+i*.025,y+.865,centerZ,.004,.146,.004);
+      for(let row=0;row<6;row++)add('gymBlack',3.30,y+.802+row*.024,centerZ,1.59,.004,.004);
+      add('white',3.30,y+.941,centerZ,1.61,.016,.009);
+      for(const sign of [-1,1]){
+        add('metal',3.30+sign*.79,y+.852,centerZ,.022,.206,.024);
+        add('metal',3.30+sign*.758,y+.75,centerZ,.086,.033,.044);
+        const x=3.30+.37*sign,z=centerZ+.96*sign;
+        cylinder('birch',x,y+.799,z,.084,.014);
+        cylinder(sign<0?'burgundy':'gymBlack',x,y+.809,z,.082,.006);
+        add('trim',x,y+.802,z+sign*.125,.033,.020,.128);
+        add('birch',x,y+.814,z+sign*.125,.014,.005,.128);
+        add('metal',3.30+sign*.64,y+.70,centerZ,.048,.083,2.54);
+        for(const end of [-1,1]){
+          const ax=3.30+sign*.64,az=centerZ+end*1.18;
+          add('metal',ax,y+.375,az,.05,.648,.05);
+          cylinder('gymBlack',ax,y+.052,az,.041,.038,'x');
+        }
+        add('metal',3.30,y+.26,centerZ+sign*1.18,1.28,.047,.044);
       }
-      add('metal',2.62,y+1.88,8.75,1.18,.05,.05);
-      add('steel',2.62,y+1.26,8.75,1.88,.04,.04);
-      for(const s of [-1,1])add('gymBlack',2.62+s*.84,y+1.26,8.75,.07,.38,.38);
-      add('gymBlack',2.62,y+.44,9.25,.34,.11,1.10);
-      for(const lz of [-.42,.42])add('metal',2.62,y+.21,9.25+lz,.28,.40,.06);
+      // Leave a continuous aisle between the squat rack and the doorway.
+      const rackX=3.18;
+      solids.push({x0:rackX-.96,x1:rackX+.96,z0:8.35,z1:9.80,low:y,high:y+1.95});
+      for(const sx of [-.56,.56]){
+        add('metal',rackX+sx,y+.96,8.75,.06,1.90,.06);
+        add('metal',rackX+sx,y+.04,8.95,.07,.07,.95);
+      }
+      add('metal',rackX,y+1.88,8.75,1.18,.05,.05);
+      cylinder('steel',rackX,y+1.26,8.75,.019,1.88,'x');
+      for(const s of [-1,1]){
+        cylinder('steel',rackX+s*.815,y+1.26,8.75,.037,.216,'x');
+        cylinder('gymBlack',rackX+s*.79,y+1.26,8.75,.191,.054,'x');
+        cylinder('seatPad',rackX+s*.848,y+1.26,8.75,.154,.046,'x');
+      }
+      add('gymBlack',rackX,y+.44,9.25,.34,.11,1.10);
+      for(const lz of [-.42,.42])add('metal',rackX,y+.21,9.25+lz,.28,.40,.06);
       // Cardio stations line the window side and face the glazing.
       const windowSide=half-1.06;
-      for(const z of [7.74,10.05]){
+      for(const z of [7.68,10.42]){
         solids.push({x0:windowSide-.89,x1:windowSide+.89,z0:z-.46,z1:z+.46,low:y,high:y+1.35});
         add('gymBlack',windowSide,y+.115,z,1.70,.147,.82);
         add('rail',windowSide-.12,y+.197,z,1.34,.031,.64);
@@ -5994,19 +6170,30 @@ function buildInterior(layout) {
       solids.push({x0:4.38,x1:5.02,z0:8.19,z1:9.59,low:y,high:y+.88});
       for(const lz of [-.56,.56])add('metal',4.70,y+.40,8.89+lz,.46,.80,.06);
       for(const ry of [.38,.70])add('metal',4.70,y+ry,8.89,.36,.04,1.22);
-      for(let j=-2;j<=2;j++)add('gymBlack',4.70,y+.78,8.89+j*.24,.30,.10,.10);
+      for(const h of [.38,.70])for(let j=-2;j<=2;j++){
+        const z=8.89+j*.24,r=.058+(j+2)*.009;
+        cylinder('steel',4.70,y+h+.02+r,z,.015,.28,'x');
+        for(const s of [-1,1])cylinder('gymBlack',4.70+s*.108,y+h+.02+r,z,r,.065,'x');
+      }
     }
     if(cad){
       // Complete the existing CAD preview with a workstation row behind
       // the drawing tables. The real room position remains unverified.
-      const labX=half-1.30,labZ=depth-1.44;
+      const labX=half-1.30,labZ=depth-.54;
       table(labX,labZ,y,1.66,.75,false);
       for(const dx of [-.43,.43]){
-        add('graphite',labX+dx,y+.98,labZ+.13,.55,.31,.05);
-        add('labBlue',labX+dx,y+.98,labZ+.10,.46,.25,.015);
-        add('metal',labX+dx,y+.80,labZ-.16,.34,.025,.17);
+        const x=labX+dx;
+        add('graphite',x,y+.79,labZ+.115,.233,.026,.18);
+        add('steel',x,y+.871,labZ+.141,.068,.143,.046);
+        add('graphite',x,y+1.058,labZ+.13,.55,.31,.05);
+        add('blue',x,y+1.058,labZ+.10,.504,.263,.014);
+        add('steel',x,y+1.168,labZ+.092,.496,.021,.004);
+        add('metal',x,y+.790,labZ-.16,.34,.026,.17);
+        for(let j=0;j<5;j++)add('graphite',x,y+.807,labZ-.22+j*.03,.318,.008,.020);
+        add('seatPad',x-.238,y+.795,labZ-.16,.062,.036,.092);
       }
-      for(const [x,dz] of [[-2.86,upperPartition+1.48],[-.75,upperPartition+1.48],[2.08,upperPartition+1.48]]){
+      for(const x of [-3,-.64,2.08]){
+        const dz=upperPartition+1.51;
         solids.push({x0:x-.83,x1:x+.83,z0:dz-.46,z1:dz+.46,low:y,high:y+1.00});
         const board=new THREE.Group();
         board.position.set(x,y+.91,dz);board.rotation.x=-.19;group.add(board);
@@ -6023,9 +6210,11 @@ function buildInterior(layout) {
           add('metal',x+lx,y+height/2,dz+lz,.05,height,.05);
         }
         add('metal',x,y+.35,dz+.32,1.46,.047,.047);
-        solids.push({x0:x-.23,x1:x+.23,z0:dz-.76,z1:dz-.32,low:y,high:y+.62});
-        add('metal',x,y+.48,dz-.54,.36,.06,.36);
-        add('metal',x,y+.24,dz-.54,.06,.48,.06);
+        const stool=dz-.67;
+        solids.push({x0:x-.18,x1:x+.18,z0:stool-.18,z1:stool+.18,low:y,high:y+.51});
+        add('metal',x,y+.48,stool,.36,.06,.36);
+        add('metal',x,y+.24,stool,.06,.48,.06);
+        add('graphite',x,y+.024,stool,.33,.048,.33);
       }
       add('graphite',0,y+1.87,depth-.09,3.14,1.14,.075);
       add('deskOak',0,y+1.29,depth-.14,3.15,.063,.16);
@@ -6040,24 +6229,42 @@ function buildInterior(layout) {
       solids.push({x0:1.86,x1:3.44,z0:4.74,z1:8.96,low:y,high:y+.88});
       add('deskOak',2.65,y+.74,6.85,1.52,.05,4.16);
       for(const lz of [-1.9,0,1.9])for(const lx of [-.66,.66])add('metal',2.65+lx,y+.37,6.85+lz,.05,.74,.05);
-      add('white',2.65,y+.78,6.85,1.16,.02,3.76);
+      add('birch',2.65,y+.771,6.85,1.16,.012,3.76);
+      for(const dz of [-1.45,-.48,.48,1.45]){
+        const z=6.85+dz;
+        add('graphite',2.65,y+.784,z,.077,.014,.23);
+        for(const side of [-1,1]){
+          add('paper',2.65+side*.39,y+.784,z,.287,.014,.205);
+          add('indigo',2.65+side*.39,y+.797,z+side*.063,.132,.011,.011);
+        }
+      }
       solids.push({x0:-2.26,x1:-.84,z0:4.48,z1:6.32,low:y,high:y+.84});
       add('deskOak',-1.55,y+.74,5.4,1.38,.05,1.78);
       for(const lz of [-.78,.78])for(const lx of [-.58,.58])add('metal',-1.55+lx,y+.37,5.4+lz,.05,.74,.05);
       solids.push({x0:-.68,x1:1.98,z0:3.02,z1:3.28,low:y,high:y+2.16});
       add('deskOak',.65,y+1.05,3.15,2.6,2.08,.22);
-      display(lessonSlide('Interactive Seminar Hall'),.65,y+1.65,3.28,2.2,.98,0);
+      add('graphite',.65,y+1.51,3.269,2.27,1.05,.015);
+      add('trim',.65,y+.047,3.15,2.66,.094,.25);
+      display(lessonSlide('Interactive Seminar Hall'),.65,y+1.51,3.28,2.2,.98,0);
     }
     if(type==='tp'){
-      // 3 Frosted-glass Interview Cabins with open tables & chairs along right wing
+      // The screen frames and laptop bases stay inside the existing footprints.
       for(const cz of [4.1,6.4,8.6]){
         solids.push({x0:.82,x1:3.48,z0:cz-1.22,z1:cz-1.08,low:y,high:y+2.02});
         add('mahogany',2.15,y+.52,cz-1.15,2.62,1.04,.09);
         add('frosted',2.15,y+1.52,cz-1.15,2.58,.90,.035);
+        for(const h of [1.055,1.991])add('metal',2.15,y+h,cz-1.15,2.64,.047,.066);
+        for(const x of [.864,3.436])add('metal',x,y+1.011,cz-1.15,.048,2.022,.096);
         solids.push({x0:1.75,x1:2.75,z0:cz-.48,z1:cz+.48,low:y,high:y+.98});
         add('deskOak',2.25,y+.74,cz,.94,.05,.92);
         for(const lx of [-.38,.38])for(const lz of [-.38,.38])add('metal',2.25+lx,y+.37,cz+lz,.045,.74,.045);
-        add('graphite',2.25,y+.88,cz-.15,.34,.22,.03);
+        add('steel',2.25,y+.775,cz-.014,.35,.02,.26);
+        add('graphite',2.25,y+.892,cz-.144,.35,.231,.021);
+        add('blue',2.25,y+.895,cz-.132,.327,.201,.005);
+        for(let i=0;i<5;i++)add('graphite',2.25,y+.789,cz-.095+i*.027,.304,.008,.017);
+        add('metal',2.25,y+.787,cz+.068,.111,.005,.052);
+        add('paper',1.961,y+.773,cz+.039,.188,.016,.259);
+        add('indigo',1.904,y+.787,cz+.036,.014,.012,.15);
         solids.push({x0:2.02,x1:2.48,z0:cz+.52,z1:cz+.96,low:y,high:y+.84});
         readingChair(2.25,y,cz+.74,1);
         label('Interview Cabin','Recruiter panel',1.45,y+.56,cz-1.20,.96,.24,Math.PI);
@@ -6072,11 +6279,28 @@ function buildInterior(layout) {
         solids.push({x0:1.75,x1:3.35,z0:sz-1.0,z1:sz+1.0,low:y,high:y+1.08});
         add('birch',2.55,y+.75,sz,1.52,.05,1.92);
         for(const lx of [-.66,.66])for(const lz of [-.86,.86])add('metal',2.55+lx,y+.37,sz+lz,.05,.74,.05);
-        add('white',2.55,y+.90,sz-.42,.36,.24,.20);
-        add('white',2.55,y+.90,sz+.42,.36,.24,.20);
+        for(const side of [-1,1]){
+          // Show the throat, needle, handwheel and thread on the sewing heads.
+          const z=sz+side*.45,x=2.55;
+          add('ccnFrame',x,y+.796,z,.242,.042,.46);
+          add('white',x,y+.924,z+.154,.162,.214,.103);
+          add('white',x,y+1.015,z+.016,.153,.087,.378);
+          add('white',x,y+.959,z-.140,.122,.104,.078);
+          cylinder('metal',x,y+.865,z-.14,.005,.094);
+          add('steel',x,y+.836,z-.14,.049,.017,.033);
+          cylinder('steel',x,y+1.011,z+.221,.053,.031,'z');
+          cylinder('metal',x,y+1.091,z+.114,.005,.068);
+          cylinder(side<0?'indigo':'burgundy',x,y+1.086,z+.114,.021,.047);
+          const cloth=side<0?'indigo':'burgundy';
+          add(cloth,x-.025,y+.822,z-.136,.187,.009,.202);
+          add(cloth,x-.123,y+.801,z-.136,.009,.051,.202);
+          add(cloth,x-.27,y+.78,z-.136,.294,.010,.202);
+          add('paper',x-.467,y+.779,z+.139,.224,.008,.294);
+          add('trim',x-.448,y+.789,z+.079,.221,.012,.015);
+        }
       }
     }
-    if(!academicWing&&!vlsi)label(layout.upperRoom,'Illustrative layout',.23,y+1.84,depth-.025,2.60,.87,Math.PI);
+    if(type==='library')label('Digital Library','Illustrative layout',.23,y+1.84,depth-.025,2.60,.87,Math.PI);
     add('panel',0,y+.46,depth-.014,half*2-.1,.92,.024);
     add('trim',0,y+.91,depth-.027,half*2-.1,.054,.049);
   }
@@ -6092,7 +6316,8 @@ function buildInterior(layout) {
     }
   }
   label(layout.room,'Illustrative interior',roomDoor,floorY+2.74,partition-.127,Math.min(2.18,half),.58,Math.PI);
-  label('Campus','Outside',0,2.84,.247,1.85,.52,0);
+  if(layout.previewOnly)label('Preview entrance','Return via Exit tour',0,2.84,.247,2.15,.52,0);
+  else label('Campus','Outside',0,2.84,.247,1.85,.52,0);
   if(layout.id!==LIBRARY_ID&&!hasReferencePortal(layout.id))label(layout.name,'Walkable preview',0,3.24,layout.gate.main?-2.22:-1.22,Math.min(3.45,half*1.52),.71,Math.PI);
   if(!layout.hasLift)label('Illustrative interior','Sample layout',half-.22,2.21,1.85,1.92,.64,-Math.PI/2);
   for(const y of upper?[floorY,floorY+storey]:[floorY]){
@@ -6170,8 +6395,8 @@ function buildInterior(layout) {
     const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m;
   }
   for(const side of [-1,1]){
-    const leaf=new THREE.Group(),w=doorHalf-.034,h=doorTop-.12;
-    leaf.position.set(side*doorHalf,.041,-.24);group.add(leaf);
+    const leaf=new THREE.Group(),w=InteriorLayout.leafWidth,h=doorTop-.12;
+    leaf.position.set(side*doorHalf,.041,InteriorLayout.hingeZ);group.add(leaf);
     const mid=-side*w/2;
     boxMesh(w-.09,h-.15,.026,glass,mid,h/2,0,leaf);
     for(const x of [0,-side*w])boxMesh(.053,h,.079,frame,x,h/2,0,leaf);
@@ -6188,17 +6413,29 @@ function buildInterior(layout) {
     batch.receiveShadow=true;
     group.add(batch);
   }
+  if(cylinders.length){
+    const parts=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,16),
+      new THREE.MeshStandardMaterial({roughness:.55,metalness:.16}),cylinders.length);
+    cylinders.forEach(({key,x,y,z,radius,length,axis},i)=>{
+      matrix.position.set(x,y,z);matrix.scale.set(radius,length,radius);
+      matrix.rotation.set(axis==='z'?Math.PI/2:0,0,axis==='x'?Math.PI/2:0);
+      matrix.updateMatrix();parts.setMatrixAt(i,matrix.matrix);
+      parts.setColorAt(i,new THREE.Color(mats[key]));
+    });
+    parts.receiveShadow=true;group.add(parts);
+  }
   if(chairShells.length){
     const upholstery=new THREE.SphereGeometry(1,14,10);
-    if(type==='auditorium'){
+    if(type==='auditorium'||layout.upperType==='vlsi'){
       const p=upholstery.attributes.position;
       const squareCorner=v=>Math.sign(v)*Math.pow(Math.abs(v),.54);
       for(let i=0;i<p.count;i++)p.setXYZ(i,squareCorner(p.getX(i)),squareCorner(p.getY(i)),squareCorner(p.getZ(i)));
       upholstery.computeVertexNormals();
     }
-    const seats=new THREE.InstancedMesh(upholstery,material(type==='auditorium'?'seatPad':'blue'),chairShells.length);
-    chairShells.forEach(([x,y,z,w,h,d,rx],i)=>{
-      matrix.position.set(x,y,z);matrix.scale.set(w,h,d);matrix.rotation.set(rx,0,0);
+    const colour=type==='auditorium'?'seatPad':layout.upperType==='vlsi'?'birch':'blue';
+    const seats=new THREE.InstancedMesh(upholstery,material(colour),chairShells.length);
+    chairShells.forEach(([x,y,z,w,h,d,rx,rz=0],i)=>{
+      matrix.position.set(x,y,z);matrix.scale.set(w,h,d);matrix.rotation.set(rx,0,rz);
       matrix.updateMatrix();seats.setMatrixAt(i,matrix.matrix);
     });
     seats.receiveShadow=true;group.add(seats);
@@ -6292,6 +6529,7 @@ const liftButton=document.getElementById('use-lift');
 const floorSelect=document.getElementById('floor-plan-level');
 const planCanvas=document.getElementById('floor-plan');
 let activeInterior=null, footHeight=0, guidance=null, shownFloor=0, floorRouteCache=[];
+let lastMiniPlan=null;
 const prefersStill=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const motionSetting=document.getElementById('still');
 motionSetting.checked=prefersStill;
@@ -6299,6 +6537,21 @@ const interiorsByDistance=()=>[...indoorLayouts.values()].map(layout=>{
   const point=layout.local(C.position.x,-C.position.z);
   return {layout,point,distance:Math.hypot(...point)};
 }).sort((a,b)=>a.distance-b.distance);
+
+function reachableEntrance({layout,point:[x,z],distance}){
+  if(layout.previewOnly||z>=.3)return false;
+  // The Library prompt directs visitors toward either side staircase.
+  // A straight line to its raised doors crosses the plinth.
+  if(layout.id===LIBRARY_ID)return distance<=15.5;
+  if(distance>8)return false;
+  // The door apron is already inside the outdoor wall clearance.
+  if(Math.abs(x)<InteriorLayout.doorHalf&&z>-.9)return true;
+  if(z>=-.36)return false;
+  // A nearby entrance around a corner is not a direct approach. Allow
+  // either side of the opening when one sightline passes a narrow post.
+  const from=layout.world(x,z);
+  return [0,-.64,.64].some(u=>!crossesObstacle(from,layout.world(u,-.7)));
+}
 
 function jumpToEntrance(id) {
   const l=indoorLayouts.get(Number(id));
@@ -6314,6 +6567,7 @@ function jumpToEntrance(id) {
 
 function activateInterior(nearby) {
     showDirections(false);activeInterior=nearby;guidance=null;
+    lastMiniPlan=null;
     document.getElementById('room-cue').textContent='';
     if(NAV){
       // Suspend the outdoor line while using the floor plan.
@@ -6321,15 +6575,16 @@ function activateInterior(nearby) {
       cue.textContent='';
     }
     if(followGPS){pauseGPS();followGPS=false;originMenu.value='@view'}
-    roomSelect.replaceChildren(new Option('Choose a room',''),new Option(nearby.room,'room'),
-      ...(nearby.upper?[new Option(nearby.upperRoom,'upper')]:[]),
-      ...(nearby.theatre?[new Option('Back of lecture theatre','theatre-back')]:[]),new Option(nearby.previewOnly?'Preview entrance':'Campus exit','exit'));
+    nearby.arrived=null;
+    roomSelect.replaceChildren(new Option('Choose a room',''),
+      ...Object.entries(InteriorLayout.roomDestinations(nearby)).map(([value,d])=>new Option(d.name,value)));
     floorSelect.replaceChildren(new Option('Ground floor','0'),...(nearby.upper?[new Option('Upper floor','1')]:[]));
     liftButton.hidden=!(nearby.hasLift&&nearby.upper);
     shownFloor=0;
     floorRouteCache=[];
-    document.getElementById('toggle-interior').setAttribute('aria-expanded','true');
-    interiorUI.classList.remove('compact');
+    const compact=innerWidth<=650||innerHeight<=460;
+    document.getElementById('toggle-interior').setAttribute('aria-expanded',String(!compact));
+    interiorUI.classList.toggle('compact',compact);
 }
 
 function jumpInside(id) {
@@ -6350,10 +6605,6 @@ function jumpInside(id) {
     pitch=pose.pitch;
     C.rotation.set(pitch,yaw,0,'YXZ');
     activateInterior(layout);
-    if(innerWidth<=650){
-      interiorUI.classList.add('compact');
-      document.getElementById('toggle-interior').setAttribute('aria-expanded','false');
-    }
   },true);
 }
 const enterButton=document.getElementById('go-inside');
@@ -6369,6 +6620,7 @@ function resetInterior(preserveHeight=false) {
     for(const object of [routeMesh,beacon,trail])if(object)object.visible=true;
   }
   activeInterior=null;if(!preserveHeight)footHeight=0;guidance=null;interiorUI.hidden=true;
+  lastMiniPlan=null;floorRouteCache=[];
   document.body.classList.remove('indoor');
   document.getElementById('portal-cue').hidden=true;
   document.getElementById('floor-dialog').close();
@@ -6415,13 +6667,7 @@ function walkPosition(x,y,allowGhost=false) {
   }
   const scene=nearby.scene;
   if(!scene||Math.abs(u)>=nearby.half)return false;
-  if(v<1.4&&scene.openness>.01){
-    const angle=scene.openness*1.51,dx=-Math.cos(angle),dz=Math.sin(angle);
-    const x=Math.abs(u)-InteriorLayout.doorHalf,z=v+.24;
-    const t=Math.max(0,Math.min(InteriorLayout.doorHalf-.034,x*dx+z*dz));
-    if(Math.hypot(x-dx*t,z-dz*t)<.29)return false;
-  }
-  const yNext=InteriorLayout.step(nearby,u,v,footHeight-raised,scene.openness>.83,scene.solids);
+  const yNext=InteriorLayout.step(nearby,u,v,footHeight-raised,scene.openness,scene.solids);
   if(yNext===null)return false;
   footHeight=raised+yNext;
   if(v>=.24 && !activeInterior){
@@ -6444,6 +6690,7 @@ function releaseInterior(scene) {
 }
 
 function indoorFoot(){return footHeight-(activeInterior?.id===LIBRARY_ID?libraryApproach.rise:0)}
+function indoorLevel(){return indoorFoot()>InteriorLayout.floorY+InteriorLayout.storey-.25?1:0}
 
 let closureGeo=null,closureMat=null;
 function ensurePortalClosure(layout) {
@@ -6462,10 +6709,10 @@ function ensurePortalClosure(layout) {
 }
 
 function updateInteriors(dt,seconds) {
-  const closest=walk&&!AR&&!activeInterior&&interiorsByDistance().find(({layout,point})=>!layout.previewOnly&&point[1]<.3);
+  const closest=walk&&!AR&&!activeInterior&&interiorsByDistance().find(reachableEntrance);
   const doorHint=document.getElementById('portal-cue');
   const enabled=walk&&!AR;
-  doorHint.hidden=!enabled||!!activeInterior||!closest||closest.distance>(closest.layout.id===LIBRARY_ID?15.5:8);
+  doorHint.hidden=!closest;
   if(!doorHint.hidden){
     if(enterButton.dataset.building!==String(closest.layout.id))enterButton.dataset.building=closest.layout.id;
     const message=closest.layout.id===LIBRARY_ID && footHeight<libraryApproach.rise-.23
@@ -6496,13 +6743,13 @@ function updateInteriors(dt,seconds) {
     scene.light.visible=scene.group.visible&&activeInterior===layout;
     if(scene.glass&&scene.group.visible)scene.glass.emissiveIntensity=.04+.27*hemi.intensity;
     const raised=layout.id===LIBRARY_ID?libraryApproach.rise:0;
-    scene.target=enabled&&Math.abs(u)<2.35&&v>-3.05&&v<2.05&&footHeight>=raised-.22&&footHeight<raised+1?1:0;
+    scene.target=!layout.previewOnly&&Math.abs(u)<2.35&&v>-3.05&&v<2.05&&footHeight>=raised-.22&&footHeight<raised+1?1:0;
     const dOpen=(scene.target-scene.openness)*Math.min(1,dt*7.2);
     scene.openness=motionSetting.checked?scene.target:scene.openness+dOpen;
-    for(const {leaf,side} of scene.doors)leaf.rotation.y=side*scene.openness*1.51;
+    for(const {leaf,side} of scene.doors)leaf.rotation.y=side*scene.openness*InteriorLayout.doorSwing;
   }
   if(enabled){
-    const fov=activeInterior?(C.aspect<1?77:65):50;
+    const fov=activeInterior?(C.aspect<1?77:65):walkingFov(C.aspect);
     if(C.fov!==fov){
       C.fov=motionSetting.checked||Math.abs(C.fov-fov)<.05?fov:THREE.MathUtils.damp(C.fov,fov,9,dt);
       C.updateProjectionMatrix();
@@ -6511,34 +6758,55 @@ function updateInteriors(dt,seconds) {
   interiorUI.hidden=!enabled||!activeInterior;
   document.body.classList.toggle('indoor',!interiorUI.hidden);
   if(interiorUI.hidden)return;
-  const level=indoorFoot()>InteriorLayout.floorY+InteriorLayout.storey-.25?1:0;
+  const level=indoorLevel();
   const {stair}=activeInterior;
   // A ceiling fixture for each side of the partition, with a wash across the
   // teaching wall. Both move to the active floor when the stair is climbed.
   const lights=activeInterior.scene.light;
   lights.position.y=stair?THREE.MathUtils.clamp(indoorFoot()-InteriorLayout.floorY,0,InteriorLayout.storey):0;
   const [x,z]=activeInterior.local(C.position.x,-C.position.z);
-  const climbing=stair&&x>=stair.x0&&x<=stair.x1&&z>stair.z0&&z<stair.z1&&indoorFoot()>.3&&level===0;
+  const climbing=stair&&x>=stair.x0&&x<=stair.x1&&z>=stair.z0&&z<stair.z1;
   const nearLift=atLift(activeInterior,x,z,level);
   const location=document.getElementById('indoor-where');
   const title=activeInterior.name+' · '+(climbing?'Stairs':level?'Upper floor':'Ground floor');
   if(location.textContent!==title)location.textContent=title;
-  if(!guidance&&activeInterior.arrived&&Math.hypot(x-activeInterior.arrived[0],z-activeInterior.arrived[1])>.9){
+  // Walking another 90 cm takes only half a second. Keep confirmation
+  // readable while entering the room, but never across a floor change.
+  const arrived=activeInterior.arrived;
+  if(!guidance&&arrived&&(climbing||level!==arrived.level||
+      (seconds>=arrived.until||nearLift)&&Math.hypot(x-arrived.x,z-arrived.z)>.9)){
     activeInterior.arrived=null;document.getElementById('room-cue').textContent='';
   }
   if(guidance) {
-    const {target,level:destLevel}=guidance;
-    if(level===destLevel&&Math.hypot(x-target[0],z-target[1])<.64){
-      document.getElementById('room-cue').textContent=guidance.name==='Campus exit'?'Exit through the glass doors.':guidance.name==='marked point'?'You reached the marked point.':'You reached '+guidance.name+'.';
-      activeInterior.arrived=[x,z];
+    const destLevel=guidance.level;
+    if(!climbing&&InteriorLayout.atDestination(guidance,x,z,level)){
+      document.getElementById('room-cue').textContent=guidance.arrival??('You reached '+guidance.name+'.');
+      activeInterior.arrived={x,z,level,until:seconds+2.5};
       guidance=null;
       roomSelect.value='';
       roomSelect.querySelector('option[value="marked"]')?.remove();
     }else {
-      const text=level!==destLevel
-        ?nearLift?'Use the lift here or follow the line to the stairs.':
-          destLevel?'Follow the line to the stairs and go up.':'Follow the line to the stair landing and go down.'
-        :'Follow the line to '+(guidance.name==='marked point'?'the marked point':guidance.name)+'.';
+      if(!guidance.last||guidance.levelAtUpdate!==level||guidance.climbing!==climbing||
+         seconds-guidance.updated>.24&&Math.hypot(x-guidance.last[0],z-guidance.last[1])>.12){
+        guidance.last=[x,z];guidance.levelAtUpdate=level;guidance.climbing=climbing;
+        floorRouteCache=climbing?[]:InteriorLayout.floorRoute(activeInterior,activeInterior.scene.solids,[x,z],guidance,level);
+        guidance.updated=seconds;
+        drawIndoorRoute(activeInterior,floorRouteCache,level);
+      }
+      const side=InteriorLayout.routeSide(activeInterior,x,z,yaw,floorRouteCache);
+      const line=side?'Follow the line '+side:'Follow the line';
+      let text=line+' to '+(guidance.name==='marked point'?'the marked point':guidance.name)+'.';
+      if(climbing){
+        text=destLevel?'Continue up to the upper floor.':'Continue down to the ground floor.';
+      }else if(!floorRouteCache.length){
+        text='No clear walking route from here.';
+      }else if(level!==destLevel){
+        const landing=level?stair.z1:stair.z0;
+        if(nearLift)text='Use the lift here or follow the line to the stairs.';
+        else if(Math.abs(z-landing)<.75&&x>stair.x0&&x<stair.x1)
+          text=destLevel?'Go up the stairs.':'Go down the stairs.';
+        else text=line+(destLevel?' to the stairs and go up.':' to the stair landing and go down.');
+      }
       const cue=document.getElementById('room-cue');
       if(cue.textContent!==text)cue.textContent=text;
     }
@@ -6557,17 +6825,15 @@ function updateInteriors(dt,seconds) {
       liftButton.title=nearLift?'Change floors':'Walk to the lift doors';
     }
   }
-  if(guidance&&(!guidance.last||guidance.levelAtUpdate!==level||guidance.climbing!==climbing||
-      seconds-guidance.updated>.24&&Math.hypot(x-guidance.last[0],z-guidance.last[1])>.12)){
-    guidance.last=[x,z];guidance.levelAtUpdate=level;guidance.climbing=climbing;
-    floorRouteCache=climbing?[]:InteriorLayout.floorRoute(activeInterior,activeInterior.scene.solids,[x,z],guidance,level);
-    guidance.updated=seconds;
-    drawIndoorRoute(activeInterior,climbing?[]:floorRouteCache,level);
-  } else if(!guidance) {
-    activeInterior.scene.routeLine.count=0;
+  if(!guidance)activeInterior.scene.routeLine.count=0;
+  // Only the live mini plan shares a canvas with the campus map. The
+  // separate full plan also tracks keyboard focus and the movable cursor.
+  if(document.body.classList.contains('hud-hidden'))lastMiniPlan=null;
+  else if(!lastMiniPlan||lastMiniPlan.x!==x||lastMiniPlan.z!==z||lastMiniPlan.yaw!==yaw||
+      lastMiniPlan.level!==level||lastMiniPlan.guide!==guidance||lastMiniPlan.route!==floorRouteCache){
+    drawFloorPlan(mg,200,level);
+    lastMiniPlan={x,z,yaw,level,guide:guidance,route:floorRouteCache};
   }
-  if(guidance&&!climbing&&!floorRouteCache.length)document.getElementById('room-cue').textContent='No clear walking route from here.';
-  if(!document.body.classList.contains('hud-hidden'))drawFloorPlan(mg,200,level);
   if(document.getElementById('floor-dialog').open)drawFloorPlan(planCanvas.getContext('2d'),420,shownFloor);
 }
 
@@ -6575,8 +6841,12 @@ function drawIndoorRoute(layout,points,level) {
   const {routeLine:line}=layout.scene;
   const floor=InteriorLayout.floorY+level*InteriorLayout.storey;
   const segments=[];
-  for(let i=0;i<points.length-1;i++){
-    const [x,z]=points[i],[u,v]=points[i+1];
+  // Combine straight grid runs before splitting at changes in elevation.
+  // Long routes then fit the same instance buffer even with a finer grid.
+  for(let i=0;i<points.length-1;){
+    const [x,z]=points[i++],axis=points[i][0]===x?0:1;
+    while(i+1<points.length&&points[i+1][axis]===points[i][axis])i++;
+    const [u,v]=points[i];
     if(!layout.theatre||Math.abs(v-z)<1e-4){segments.push([x,z,u,v]);continue;}
     const t=layout.theatre,lo=Math.min(z,v),hi=Math.max(z,v),cuts=[];
     for(let row=0;row<t.rows;row++){
@@ -6604,9 +6874,10 @@ function drawIndoorRoute(layout,points,level) {
 
 function floorPlanTransform(layout,size){
   const scale=(size*.78)/Math.max(2*layout.half,layout.depth+1);
+  // Looking into a portal, +z is ahead and +x is the viewer's left.
   return {
-    scale,px:x=>size/2+x*scale,py:z=>size*.89-z*scale,
-    fromCanvas:(x,y)=>[(x-size/2)/scale,(size*.89-y)/scale]
+    scale,px:x=>size/2-x*scale,py:z=>size*.89-z*scale,
+    fromCanvas:(x,y)=>[(size/2-x)/scale,(size*.89-y)/scale]
   };
 }
 function drawFloorPlan(ctx,size,level) {
@@ -6620,15 +6891,21 @@ function drawFloorPlan(ctx,size,level) {
     base=document.createElement('canvas');base.width=base.height=size;
     const ctx=base.getContext('2d');
     ctx.fillStyle='#183c36';ctx.fillRect(0,0,size,size);
-    ctx.fillStyle='#efe6d1';ctx.fillRect(px(-l.half),py(l.depth),scale*2*l.half,scale*l.depth);
+    const rect=(x0,x1,z0,z1)=>ctx.fillRect(px(x1),py(z1),(x1-x0)*scale,(z1-z0)*scale);
+    ctx.fillStyle='#efe6d1';rect(-l.half,l.half,0,l.depth);
     for(const o of l.scene.solids){
       if(o.low>floor+1.80||o.high<floor+.14)continue;
       ctx.fillStyle=o.high-o.low>2.1?'#4b6157':'#b3a48b';
-      ctx.fillRect(px(o.x0),py(o.z1),(o.x1-o.x0)*scale,(o.z1-o.z0)*scale);
+      rect(o.x0,o.x1,o.z0,o.z1);
+    }
+    if(l.hasLift&&l.upper){
+      const [,z]=liftLanding(l);
+      ctx.fillStyle='#eff6f1';ctx.font='600 '+size*.04+'px system-ui';
+      ctx.textAlign='right';ctx.fillText('Lift',px(l.half)-size*.018,py(z)+size*.014,px(l.half)-size*.035);
     }
     if(l.stair) {
       const {x0,x1,z0,z1}=l.stair;
-      ctx.fillStyle='#747e73';ctx.fillRect(px(x0),py(z1),(x1-x0)*scale,(z1-z0)*scale);
+      ctx.fillStyle='#64726a';rect(x0,x1,z0,z1);
       ctx.strokeStyle='#a4aea3';ctx.lineWidth=1;
       for(const {start,end,count} of InteriorLayout.stairParts(l)){
         for(let j=0;j<count;j++){
@@ -6639,18 +6916,20 @@ function drawFloorPlan(ctx,size,level) {
       ctx.fillStyle='#fff';ctx.font='bold '+size*.07+'px system-ui';ctx.textAlign='center';
       ctx.fillText(level?'↓':'↑',px((x0+x1)/2),py((z0+z1)/2));
     }
-    ctx.font='600 '+size*.055+'px system-ui';ctx.textAlign='center';ctx.fillStyle='#2e4a3d';
+    ctx.font='600 '+size*.047+'px system-ui';ctx.textAlign='center';ctx.fillStyle='#f5f4e9';
+    ctx.fillText(level&&l.recreation?'Table tennis and gym':level?l.upperRoom:l.room,px(0),size*.073,size*.92);
     if(level&&l.recreation){
       const {side,front}=l.recreation,x=px((side+l.half)/2),width=(l.half-side)*scale-.025*size;
-      ctx.font='600 '+size*.038+'px system-ui';
+      ctx.fillStyle='#193f36';ctx.font='600 '+size*.038+'px system-ui';
       ctx.fillText('Table Tennis',x,py(front+.39),width);
       ctx.fillText('Gym',x,py(l.upperPartition-.78),width);
-    }else ctx.fillText(level?l.upperRoom:l.room,px(0),py(l.depth-.64),2*l.half*scale-size*.05);
-    ctx.font='600 '+size*.055+'px system-ui';ctx.fillStyle='#ddece4';ctx.fillText(level?'UPPER FLOOR':'CAMPUS ENTRANCE',px(0),size*.966);
+    }
+    ctx.font='600 '+size*.05+'px system-ui';ctx.fillStyle='#ddece4';
+    ctx.fillText(level?'UPPER FLOOR':l.previewOnly?'PREVIEW ENTRANCE':'CAMPUS ENTRANCE',px(0),size*.966);
     if(size>=400){
       ctx.font='12px system-ui';
       ctx.textAlign='left';
-      const x=size*.05,y=size*.11;
+      const x=size*.05,y=size*.137;
       ctx.fillText('2 m',x,y-7);
       ctx.strokeStyle='#ddece4';ctx.lineWidth=1.5;
       ctx.beginPath();ctx.moveTo(x,y+3);ctx.lineTo(x,y);ctx.lineTo(x+2*scale,y);ctx.lineTo(x+2*scale,y+3);ctx.stroke();
@@ -6659,7 +6938,7 @@ function drawFloorPlan(ctx,size,level) {
   }
   ctx.drawImage(base,0,0);
   const [x,z]=l.local(C.position.x,-C.position.z);
-  const current=indoorFoot()>InteriorLayout.floorY+InteriorLayout.storey-.25?1:0;
+  const current=indoorLevel();
   if(guidance){
     const route=level===current?floorRouteCache:[];
     if(route.length){
@@ -6676,7 +6955,7 @@ function drawFloorPlan(ctx,size,level) {
   if(size===planCanvas.width)floorCursor.draw(ctx);
   if(level!==current)return;
   const [aheadX,aheadZ]=l.local(C.position.x-Math.sin(yaw),-C.position.z+Math.cos(yaw));
-  ctx.save();ctx.translate(px(x),py(z));ctx.rotate(Math.atan2(aheadX-x,aheadZ-z));
+  ctx.save();ctx.translate(px(x),py(z));ctx.rotate(Math.atan2(px(aheadX)-px(x),py(z)-py(aheadZ)));
   ctx.fillStyle='#2377db';ctx.strokeStyle='#fff';ctx.lineWidth=1.6;
   const r=size*.036;ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r*.7,r*.8);ctx.lineTo(0,r*.33);ctx.lineTo(-r*.7,r*.8);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
 }
@@ -6684,6 +6963,7 @@ function drawFloorPlan(ctx,size,level) {
 function setRoomGuide(value) {
   if(!activeInterior)return;
   const l=activeInterior;
+  l.arrived=null;
   if(value!=='marked')roomSelect.querySelector('option[value="marked"]')?.remove();
   if(!value){
     guidance=null;
@@ -6692,19 +6972,17 @@ function setRoomGuide(value) {
     document.getElementById('room-cue').textContent='';
     return;
   }
-  const options={
-    room:{name:l.room,level:0,target:[l.roomDoor,l.partition+.71]},
-    upper:{name:l.upperRoom,level:1,target:l.upperTarget},
-    exit:{name:'Campus exit',level:0,target:[0,.48]}
-  };
-  if(l.theatre)options['theatre-back']={name:'the back of the lecture theatre',level:0,target:[l.theatre.aisle,l.depth-.61]};
-  guidance=options[value];
+  guidance=InteriorLayout.roomDestinations(l)[value];
   floorRouteCache=[];
   activeInterior.scene.routeLine.count=0;
 }
-roomSelect.onchange=()=>setRoomGuide(roomSelect.value);
+roomSelect.addEventListener('focus',()=>stopMotion());
+roomSelect.onchange=()=>{
+  setRoomGuide(roomSelect.value);
+  roomSelect.blur();
+};
 document.getElementById('show-floor').onclick=()=>{
-  shownFloor=indoorFoot()>InteriorLayout.floorY+InteriorLayout.storey-.25?1:0;floorSelect.value=String(shownFloor);
+  shownFloor=indoorLevel();floorSelect.value=String(shownFloor);
   document.getElementById('plan-hint').textContent='Tap a clear aisle, or focus the plan and use the arrow keys and Enter to select a point.';
   stopMotion();
   const dialog=document.getElementById('floor-dialog');
@@ -6731,7 +7009,7 @@ function chooseOnPlan(cx,cy){
   if(!layout)return;
   const target=floorPlanTransform(layout,planCanvas.width).fromCanvas(cx,cy);
   const [x,z]=target,hint=document.getElementById('plan-hint');
-  const from=layout.local(C.position.x,-C.position.z),current=indoorFoot()>InteriorLayout.floorY+InteriorLayout.storey-.25?1:0;
+  const from=layout.local(C.position.x,-C.position.z),current=indoorLevel();
   const floor=InteriorLayout.floorY+shownFloor*InteriorLayout.storey;
   const obstacles=layout.scene.solids;
   const stair=layout.stair;
@@ -6741,7 +7019,7 @@ function chooseOnPlan(cx,cy){
     hint.textContent='Choose a clear aisle or floor area away from walls, furniture and stairs.';
     return;
   }
-  const next={name:'marked point',level:shownFloor,target};
+  const next={name:'marked point',level:shownFloor,target,arrival:'You reached the marked point.'};
   if(current!==shownFloor&&(!stair||!InteriorLayout.floorRoute(layout,obstacles,from,next,current).length)){
     hint.textContent='No walking route to the stairs from here.';
     return;
@@ -6773,7 +7051,7 @@ function atLift(l,x,z,level){
 function rideLift(){
   const l=activeInterior;
   if(!l||!l.hasLift||!l.upper)return;
-  const current=indoorFoot()>InteriorLayout.floorY+InteriorLayout.storey-.25?1:0;
+  const current=indoorLevel();
   const [x,z]=l.local(C.position.x,-C.position.z);
   const message=document.getElementById('room-cue');
   if(!atLift(l,x,z,current)){message.textContent='Walk to the lift doors to use the lift.';return}
@@ -6790,7 +7068,7 @@ function rideLift(){
   pitch=-.04;
   C.rotation.set(pitch,yaw,0,'YXZ');
   if(guidance)guidance.last=null;
-  l.arrived=landing;
+  l.arrived={x:landing[0],z:landing[1],level:nextLevel,until:0};
   message.textContent='Lift arrived on the '+(nextLevel?'upper floor.':'ground floor.');
 }
 liftButton.onclick=rideLift;
@@ -6835,11 +7113,13 @@ const openBuildingResearch=(()=>{
    };
   }
   if(indoorLayouts.has(id)&&activeInterior?.id!==id){
-   const preview=paragraph(group,'button','Preview entrance');
+   const inside=indoorLayouts.get(id).previewOnly;
+   const preview=paragraph(group,'button',inside?'Preview fitting hall':'Preview entrance');
    preview.type='button';
    preview.onclick=()=>{
     dialog.close();
-    jumpToEntrance(id);
+    if(inside)jumpInside(id);
+    else jumpToEntrance(id);
    };
   }
  }
@@ -7197,21 +7477,27 @@ function waveFlag(t){if(!flagGeo||C.position.distanceToSquared(flagAnchor)>500*5
   if(!academic&&!library)continue;
   const ring=RINGS(feature)[0].map(P), floors=FL(feature), height=H(feature);
   const level=height/floors;
+  const entrance=indoorLayouts.get(feature.id);
   for(let i=1;i<ring.length;i++){
    const [x,y]=ring[i-1], dx=ring[i][0]-x,dy=ring[i][1]-y;
    const width=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
    if(width<.25)continue;
+   const entranceEnds=entrance&&[entrance.local(x,y),entrance.local(x+dx,y+dy)];
+   const followsDoorWall=entranceEnds?.every(([,v])=>Math.abs(v)<.66);
+   const span=entranceEnds?.map(([u])=>u).sort((a,b)=>a-b);
+   const front=academic&&followsDoorWall&&span[0]<entrance.half&&span[1]>-entrance.half;
    function add(list,offset,elevation,w,h,depth){
-    list.push([x+dx*offset/width,elevation,-y-dy*offset/width,w,h,depth,angle]);
+    // Preserve the outside face and stop the former double-sided balcony
+    // inside the wall lining instead of extending it through the lobby.
+    const trim=front?Math.max(0,depth/2-.10):0;
+    const cx=x+dx*offset/width,cy=y+dy*offset/width;
+    list.push([front?cx-entrance.nx*trim/2:cx,elevation,
+      front?-cy+entrance.ny*trim/2:-cy,w,h,depth-trim,angle]);
    }
    if(width<7){
     if(academic&&!indoorLayouts.has(feature.id))add(brickEnds,width/2,height/2,width+.06,height,.26);
     continue;
    }
-   const entrance=indoorLayouts.get(feature.id);
-   const entranceEnds=entrance&&[entrance.local(x,y),entrance.local(x+dx,y+dy)];
-   const followsDoorWall=entranceEnds?.every(([,v])=>Math.abs(v)<.66);
-   const span=entranceEnds?.map(([u])=>u).sort((a,b)=>a-b);
    if(library&&followsDoorWall&&span[0]>=-7.99&&span[1]<=7.99)continue;
    const passesDoor=followsDoorWall&&span[0]<1.48&&span[1]>-1.48;
    const openingTop=library?libraryApproach.rise+InteriorLayout.doorTop+.05:2.75;
@@ -7235,8 +7521,11 @@ function waveFlag(t){if(!flagGeo||C.position.distanceToSquared(flagAnchor)>500*5
     if(!floor||library)continue;
     const rail=(along,y,w,h)=>{
      const offset=depth/2-.045;
-     for(const face of [-1,1])rails.push([x+(dx*along-dy*offset*face)/width,y,
-       -y0-(dy*along+dx*offset*face)/width,w,h,.055,angle]);
+     for(const face of [-1,1]){
+      if(front&&face*(dx*entrance.ny-dy*entrance.nx)>0)continue;
+      rails.push([x+(dx*along-dy*offset*face)/width,y,
+        -y0-(dy*along+dx*offset*face)/width,w,h,.055,angle]);
+     }
     };
     const y0=y;
     rail(width/2,base+.97,width,.065);
