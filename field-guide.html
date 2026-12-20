@@ -28,6 +28,17 @@ progress{width:100%;height:7px;accent-color:#dafa87;margin-bottom:10px}
 @media (orientation:landscape) and (max-height:550px){main{max-width:none;padding:6px 12px}header{display:none}
 #session{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;align-items:center}#session[hidden]{display:none}
 video{max-height:94svh}.card{padding:12px;margin:4px 0}h2{font-size:1.1rem}#session p{font-size:14px}button{padding:8px;min-height:42px}}
+#guideTools{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:14px 0 6px}
+#guideTools label{display:flex;align-items:center;gap:8px;font-size:1rem;margin:0}
+#auto{accent-color:#134e41;width:21px;height:21px;margin:0}
+#testVoice,#voiceBar button{width:auto;font-size:.86rem;min-height:42px;padding:8px 12px}
+#voiceBar{position:absolute;top:4px;right:8px;display:flex;gap:8px;justify-content:flex-end;margin:6px 0}
+#coach{position:absolute;bottom:8px;left:8px;right:8px;border-radius:12px;padding:9px 12px;background:#0c241fee;color:#fff;font-size:.92rem;font-weight:650}
+#feedback[data-kind=warn]{color:#ffcd96}#feedback[data-kind=ok]{color:#dafa87}
+#hold{display:block;height:9px;margin:6px 0 0}
+#recap{padding:14px;background:white;border-radius:14px;margin:12px 0}#missing{margin:0}
+#actions button{padding:8px 4px}
+@media (orientation:landscape) and (max-height:550px){#voiceBar{position:absolute;top:4px;right:8px}#view{margin:0}#session .card{margin:0 0 8px}}
 </style></head>
 <body><main>
 <header><span>NSUT &nbsp; / &nbsp; FIELD GUIDE</span><span>DWARKA</span></header>
@@ -38,13 +49,17 @@ video{max-height:94svh}.card{padding:12px;margin:4px 0}h2{font-size:1.1rem}#sess
 <div class="row"><div><label for="block">Location</label><select id="block">
 <option>Block 6</option><option>Block 4</option><option>Block 5</option><option>Other building</option></select></div>
 <div><label for="route">Route</label><select id="route"><option>Stairs</option><option>Courtyard</option><option>Classroom</option><option>Approach</option></select></div></div>
+<div id="guideTools"><label><input type="checkbox" id="auto" checked>Hands-free guide</label><button id="testVoice">Test voice</button></div>
+<p class="sub" id="voiceStatus">Follow the spoken prompts. After each one, hold a new view steady for 3 seconds to advance. The guide checks image quality and changes of angle. It can’t identify buildings, signs or stairs.</p>
 <div class="card"><div class="tag" id="goal"></div><h2 id="title"></h2><p id="intro"></p><button id="open" class="lime">Open camera</button></div>
-<p class="sub">Camera only. No microphone, GPS or automatic uploads. Save the clip before leaving. Record only where permitted and avoid people, private information and restricted spaces.</p>
+<p class="sub">Camera checks run on this device. No microphone, GPS or video uploads. Clips stop after five minutes or when you leave the page. Save the clip before leaving. Record only where permitted and avoid people, private information and restricted spaces.</p>
 <details><summary id="overview">Preview the route</summary><ol id="list"></ol></details>
 <p class="sub">Use the rear camera at 1×. Hold the phone level, preferably sideways. Stop before tapping or turning. Keep your eyes on the stairs and use the handrail. If recording here is unavailable, follow the prompts with your phone’s Camera app.</p>
 </section>
 <section id="session" hidden>
-<div id="view"><video id="camera" muted autoplay playsinline></video><div id="clock">Preview</div></div>
+<div id="view"><video id="camera" muted autoplay playsinline></video><div id="clock">Preview</div>
+<div id="coach" hidden><div id="feedback"></div><progress id="hold" max="3000" value="0"></progress></div>
+<div id="voiceBar" hidden><button id="repeat">Repeat</button><button id="mute">Voice on</button></div></div>
 <div><div class="card" aria-live="polite"><div class="tag" id="step"></div><progress id="progress"></progress><h2 id="shot"></h2><p id="prompt"></p></div>
 <button id="start" class="primary">Start recording</button>
 <div class="row" id="actions"><button id="back">Cancel</button><button id="next" class="primary" hidden>Next view</button><button id="stop" hidden>Stop</button></div></div>
@@ -53,6 +68,7 @@ video{max-height:94svh}.card{padding:12px;margin:4px 0}h2{font-size:1.1rem}#sess
 <h1>Review your walk</h1><p id="summary"></p><video id="take" playsinline controls></video>
 <a class="btn primary" id="save">Save video</a>
 <div class="row" id="actions2" style="margin:10px 0"><button id="share" hidden>Share video</button><a class="btn" id="notes">Save timestamps</a></div>
+<div id="recap" hidden><h2 id="remaining"></h2><ol id="missing"></ol><small>Review the clip for the correct landmarks and readable signs. A steady camera alone cannot confirm these.</small></div>
 <p class="sub">Check that the video is saved in Files or Photos. Attach the original clip here in ChatGPT, or put it in a folder you share with the assistant. Timestamps are optional. Nothing is sent automatically.</p>
 <button id="again">Another walk</button>
 </section></main>
@@ -100,17 +116,205 @@ function render(){
 $('block').onchange=$('route').onchange=render;render();
 function screen(id){for(const k of ['setup','session','done'])$(k).hidden=k!==id;scrollTo(0,0)}
 function message(s){$('err').textContent=s}
+// Each instruction ends at a place to stop. The camera measures only
+// movement, contrast and changes of view. Locations are chosen by the walker.
+const cues=[
+ [
+  ['Fit the block sign and doorway together. Hold still for three seconds.'],
+  ['Walk through the entrance. Stop just inside and hold the camera facing forward.'],
+  ['Turn slowly left and hold on the corridor.','Now turn right past the entrance view. Hold on the other corridor.'],
+  ['Walk to the stairs. Film each turn. Stop a few steps back and frame the first flight.'],
+  ['Include both rails and the nearest sign.','From the same spot, turn back and hold on the route you took.'],
+  ['When safe, use the handrail and watch your footing. Stop on the landing before filming the turn.','Show the flight below from the landing.'],
+  ['When safe, continue to the upper floor. Stop clear of the stairs. Show the floor sign.','Turn to show the corridor and nearest door.']
+ ],[
+  ['Show the block sign and entrance together. Hold for three seconds.'],
+  ['Go just inside. Stop and turn left to show the junction.','Turn slowly right. Include the other side of the junction.'],
+  ['Follow the corridor. Hold just before the garden, with the floor and both walls in view.'],
+  ['From the edge, turn to show the benches and columns.','Now tilt up to include the balconies.'],
+  ['Take one path across the courtyard. Hold at the opposite side.'],
+  ['Face the entrance and hold.','Turn slightly left, keeping some of the previous view.','Continue left and show the next wing.','One more overlapping view. Include the upper floors.']
+ ],[
+  ['Show the floor sign or stair landing and the corridor. Hold for three seconds.'],
+  ['Follow the corridor to the room. Hold on the door number.'],
+  ['Step back to include the whole door and threshold. Only enter an empty room with permission.'],
+  ['From one corner, hold on the teaching wall.','Turn slowly to include the desks and windows.'],
+  ['Go to the opposite corner. Face the door and show the aisles.'],
+  ['Frame a whole door or a floor tile for scale. Avoid screens and personal papers.']
+ ],[
+  ['Hold on a known landmark or junction for three seconds.'],
+  ['Follow the approach. Stop where both path edges and the building are visible.'],
+  ['From a safe spot, show the left corner and roofline.'],
+  ['Face the building straight on. Include the whole front.','Move closer for the sign and steps.'],
+  ['Show the right corner, including some of the front and the neighbouring path.']
+ ]
+];
+const canvas=document.createElement('canvas');
+canvas.width=128;canvas.height=96;
+const pixels=canvas.getContext('2d',{willReadFrequently:true});
+let checks=[],pending,part=0,coachTimer,spoken,voiceUntil=0,muted=false,finished=false;
+const hasVoice=!!window.speechSynthesis&&!!window.SpeechSynthesisUtterance;
+const auto=()=>$('auto').checked;
+const angles=()=>cues[$('route').selectedIndex][index];
+const seconds=()=>Math.round((performance.now()-t0)/100)/10;
+function silence(){
+ if(spoken&&hasVoice)window.speechSynthesis.cancel();
+ spoken=null;voiceUntil=0;
+}
+function speak(text){
+ if(!hasVoice||muted)return;
+ silence();
+ const line=new SpeechSynthesisUtterance(text);
+ line.lang='en-IN';line.rate=1;spoken=line;
+ const voices=speechSynthesis.getVoices().filter(v=>v.localService&&/^en[-_]/i.test(v.lang));
+ const local=voices.find(v=>v.lang==='en-IN')||voices[0];
+ if(local){line.voice=local;line.lang=local.lang}
+ voiceUntil=performance.now()+Math.min(12500,900+text.length*68);
+ line.onend=()=>{if(line===spoken)voiceUntil=performance.now()+450};
+ line.onerror=()=>{
+  if(line!==spoken)return;
+  voiceUntil=0;
+  $('voiceStatus').textContent='Speech unavailable. Follow the prompts on screen.';
+ };
+ try{speechSynthesis.speak(line)}
+ catch(e){line.onerror()}
+}
+function status(text,quality=''){
+ $('feedback').textContent=text;$('feedback').dataset.kind=quality;
+}
+function startView(){
+ const current=performance.now();
+ pending={since:current,last:current,good:0,previous:null,problem:'',problemSince:current,
+  lastTip:current-6500,changed:false,fast:0,issues:new Set()};
+ $('hold').value=0;
+ $('prompt').textContent=angles()[part];
+ $('shot').textContent=run[index+2][0]+(angles().length>1?' · '+(part+1)+' of '+angles().length:'');
+ status('Find the view, then hold steady');
+ speak(angles()[part]);
+}
+function logCheck(outcome){
+ if(!pending)return;
+ checks.push({seconds:seconds(),step:index+1,angle:part+1,prompt:angles()[part],outcome,
+  warnings:[...pending.issues]});
+ pending=null;
+}
+function captureFrame(video){
+ pixels.drawImage(video,0,0,128,96);
+ const raw=pixels.getImageData(0,0,128,96).data;
+ const grey=new Uint8Array(128*96);
+ let low=0,high=0,edges=0;
+ for(let i=0;i<grey.length;i++){
+  const j=i*4;
+  const v=grey[i]=(raw[j]+2*raw[j+1]+raw[j+2])>>2;
+  if(v<33)low++;
+  if(v>243)high++;
+  if(i>=128&&i%128&&Math.abs(v-grey[i-1])+Math.abs(v-grey[i-128])>38)edges++;
+ }
+ const n=grey.length;
+ const issue=low>n*.72?'Too dark. Face a brighter area.':high>n*.55?'Too bright. Angle away from the glare.':
+  edges<n*.009?'Little detail. Check focus and include a clear edge.':'';
+ return {grey,issue};
+}
+// Compare lightly averaged patches, discounting overall exposure changes.
+// A sustained change AND a settled view are required to advance.
+function signature(grey){
+ const a=new Float32Array(32*24);
+ for(let i=0;i<grey.length;i++)a[(i>>9)*32+((i%128)>>2)]+=grey[i]/16;
+ return a;
+}
+function difference(a,b){
+ if(!b)return 0;
+ let drift=0,total=0;
+ for(let i=0;i<a.length;i++)drift+=a[i]-b[i];
+ drift/=a.length;
+ for(let i=0;i<a.length;i++)total+=Math.abs(a[i]-b[i]-drift);
+ return total/a.length;
+}
+let lastAngle=null;
+function inspect(frame,now){
+ const state=pending;
+ if(!state||finished)return;
+ const dt=Math.max(0,now-state.last);state.last=now;
+ const sig=signature(frame.grey),motion=difference(sig,state.previous);
+ state.previous=sig;
+ if(dt>700)state.good=0;
+ const repeated=lastAngle&&difference(sig,lastAngle)<14;
+ if(!frame.issue&&!repeated)state.changed=true;
+ state.fast=motion>32?state.fast+dt:0;
+ const moving=motion>9;
+ let issue=frame.issue;
+ if(!issue&&state.fast>900)issue='Fast movement. When safe, pause and pan more slowly.';
+ if(!issue&&repeated&&!moving&&now-state.since>5000)issue='This looks like the last view. Try a different angle.';
+ if(state.problem!==issue){state.problem=issue;state.problemSince=now}
+ if(issue&&now-state.problemSince>850)state.issues.add(issue);
+ const still=!issue&&!moving&&!repeated&&state.changed;
+ const ready=now>voiceUntil&&now-state.since>1800;
+ if(!still)state.good=0;
+ else if(ready)state.good+=Math.min(dt,300);
+ $('hold').value=Math.min(3000,state.good);
+ if(issue)status(issue,'warn');
+ else if(!still)status('Move to the next view, then pause');
+ else status(ready?'Hold steady · '+Math.ceil((3000-state.good)/1000)+' s':'Keep this view in frame','ok');
+ if(ready&&now-state.lastTip>8500&&issue&&now-state.problemSince>1100){
+  state.lastTip=now;speak(issue);
+ }else if(ready&&now-state.lastTip>24000){
+  state.lastTip=now;speak('Still looking for this view. '+angles()[part]);
+ }
+ if(state.good<3000)return;
+ lastAngle=sig;logCheck('steady');
+ if(part+1<angles().length){part++;startView()}
+ else if(index<run.length-3){part=0;index++;show()}
+ else{
+  finished=true;
+  status('All views sampled · Stop when ready','ok');
+  speak('All views sampled. Stop and save the video when safe.');
+ }
+}
+function sample(){
+ if(!pending||rec?.state!=='recording'||document.hidden)return;
+ const v=$('camera');
+ if(v.readyState<2||v.currentTime===pending.frameTime){pending.good=0;return}
+ pending.frameTime=v.currentTime;
+ try{inspect(captureFrame(v),performance.now())}
+ catch(error){
+  clearInterval(coachTimer);status('Camera checks unavailable. Use Next view.','warn');
+  speak('Camera checks unavailable. Use the manual controls when safe.');
+ }
+}
+function report(){
+ const missing=[];
+ cues[$('route').selectedIndex].forEach((views,i)=>views.forEach((text,j)=>{
+  if(!checks.some(c=>c.step===i+1&&c.angle===j+1&&c.outcome==='steady'))missing.push(text);
+ }));
+ $('recap').hidden=!auto();
+ $('remaining').textContent=missing.length?missing.length+' views to check':'Steady views captured for every prompt';
+ $('missing').replaceChildren();
+ for(const text of missing){const li=document.createElement('li');li.textContent=text;$('missing').append(li)}
+ return missing;
+}
+$('testVoice').onclick=()=>{muted=false;speak('Voice guide ready. Hold steady for three seconds at each view.')};
+$('mute').onclick=()=>{
+ muted=!muted;$('mute').textContent=muted?'Voice off':'Voice on';
+ if(muted)silence();else if(pending)speak(angles()[part]);
+};
+$('repeat').onclick=()=>{if(pending){pending.good=0;speak(angles()[part])}};
+$('auto').onchange=()=>{$('testVoice').hidden=!auto()||!hasVoice;silence()};
+if(!hasVoice){$('testVoice').hidden=true;$('voiceStatus').textContent='This browser has no speech output. Visual guidance is available.'}
+
+
 function show(){
  const [name,detail]=run[index+2];
  $('shot').textContent=name;$('prompt').textContent=detail;
  $('step').textContent=$('block').value+' · '+(index+1)+' / '+(run.length-2);
  $('progress').max=run.length-2;$('progress').value=index+1;
  $('next').hidden=!rec||index===run.length-3;$('back').disabled=!!rec&&!index;
+ $('next').textContent=auto()?'Skip step':'Next view';
  if(rec?.state==='recording')marks.push({seconds:Math.round((performance.now()-t0)/100)/10,view:name});
+ if(auto()&&rec?.state==="recording")startView();
 }
 function closeStream(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('camera').srcObject=null}
 $('open').onclick=async()=>{
- message('');$('open').disabled=true;
+ silence();message('');$('open').disabled=true;
  try{
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error();
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
@@ -123,13 +327,15 @@ $('open').onclick=async()=>{
 };
 function url(blob){const v=URL.createObjectURL(blob);urls.push(v);return v}
 function review(type){
- clearInterval(timer);closeStream();rec=null;$('stop').disabled=false;$('clock').className='';
+ clearInterval(timer);clearInterval(coachTimer);silence();closeStream();
+ $('coach').hidden=$('voiceBar').hidden=true;logCheck('interrupted');rec=null;$('stop').disabled=false;$('clock').className='';
  if(!chunks.length){screen('setup');message('No video was captured. Try the phone camera with the route preview.');return}
  const base='NSUT-'+$('block').value.replaceAll(' ','-')+'-'+$('route').value+'-'+Date.now();
  const ext=type.includes('mp4')?'mp4':'webm';
  file=new File(chunks,base+'.'+ext,{type:type.split(';')[0]});chunks=[];dirty=true;
  $('take').src=$('save').href=url(file);$('save').download=file.name;
- $('notes').href=url(new Blob([JSON.stringify({video:file.name,marks},null,2)],{type:'application/json'}));$('notes').download=base+'.json';
+ const missing=report();
+ $('notes').href=url(new Blob([JSON.stringify({video:file.name,marks,checks,unverified:auto()?missing:[]},null,2)],{type:'application/json'}));$('notes').download=base+'.json';
  $('summary').textContent=$('block').value+' · '+$('route').value+' · '+(file.size/1e6).toFixed(1)+' MB';
  $('share').hidden=!navigator.canShare?.({files:[file]});screen('done')
 }
@@ -140,15 +346,20 @@ $('start').onclick=()=>{
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   rec.onerror=()=>message('Recording interrupted. Check the saved portion before continuing.');
   rec.onstop=()=>review(chunks[0]?.type||rec.mimeType||preferred||'video/webm');
-  rec.start(1000);t0=performance.now();show();$('clock').className='live';$('clock').textContent='00:00';
+  rec.start(1000);t0=performance.now();checks=[];part=0;finished=false;pending=lastAngle=null;
+  muted=false;$('mute').textContent='Voice on';
+  $('coach').hidden=!auto();$('voiceBar').hidden=!auto()||!hasVoice;
+  show();
+  if(auto())coachTimer=setInterval(sample,180);
+  $('clock').className='live';$('clock').textContent='00:00';
   $('start').hidden=true;$('back').textContent='Back';$('stop').hidden=false;
   timer=setInterval(()=>{const s=Math.floor((performance.now()-t0)/1000);$('clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(s>=300){message('Five-minute clip complete. Save it before starting the next walk.');finish()}},500)
  }catch(e){rec=null;message('Recording unavailable. Cancel and use your phone camera with the route preview.')}
 };
-function finish(){if(rec?.state==='recording'){rec.stop();$('stop').disabled=true}}
+function finish(){if(rec?.state==='recording'){clearInterval(coachTimer);silence();rec.stop();$('stop').disabled=true}}
 $('stop').onclick=finish;
-$('back').onclick=()=>{if(!rec){closeStream();screen('setup')}else if(index){index--;show()}};
-$('next').onclick=()=>{if(index<run.length-3){index++;show()}};
+$('back').onclick=()=>{if(!rec){closeStream();screen('setup')}else if(index){logCheck('back');part=0;finished=false;index--;show()}};
+$('next').onclick=()=>{if(index<run.length-3){logCheck('manual');part=0;index++;show()}};
 $('share').onclick=async()=>{try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')message('Use Save video instead.')}};
 $('again').onclick=()=>{
  if(!confirm('Start a new walk? The current recording will be cleared. Save it first.'))return;
