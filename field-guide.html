@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102f2a">
+<title>Campus walks · NSUT field guide</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef0e8;color:#142f29;font:16px/1.45 system-ui,sans-serif}
+main{max-width:680px;margin:auto;padding:18px 18px calc(24px + env(safe-area-inset-bottom))}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{font-size:12px;letter-spacing:.14em;font-weight:750;margin:6px 0 22px}
+h1,h2,p{margin:0 0 12px}h1{font:normal 2.6rem/1.05 Georgia;letter-spacing:-.035em}h2{font-size:1.27rem;line-height:1.22}
+small,.sub{font-size:.9rem;color:#475c55}label{display:block;font-size:.83rem;font-weight:700;margin:14px 0 5px}
+button,select,.btn{font:inherit;font-weight:650;color:#163b31;background:white;border:1px solid #cad3c9;border-radius:13px;min-height:49px;padding:12px;cursor:pointer;text-align:center;text-decoration:none;display:block;width:100%}
+select{text-align:left}button:disabled{opacity:.48;cursor:default}.primary{background:#134e41;color:white;border-color:#134e41}.lime{background:#dafa87;color:#102f2a;border:none}.row>*{flex:1}
+.card{border-radius:20px;background:#10392f;color:#fff;padding:18px;margin:16px 0}
+.tag{font-size:.76rem;text-transform:uppercase;letter-spacing:.11em;font-weight:750;color:#dafa87;margin-bottom:9px}
+.card p{color:#edf5e8}.card p:last-child{margin-bottom:0}
+ol{padding-left:24px}li{padding:6px 4px;font-weight:650}li span{display:block;font-size:.94rem;font-weight:400}
+summary{font-weight:650;cursor:pointer;padding:12px 0}
+#view{position:relative;background:#11241f;overflow:hidden;border-radius:18px;margin:10px 0}
+video{width:100%;max-height:43svh;display:block;background:#091813}
+#clock{position:absolute;left:12px;top:12px;font:600 14px ui-monospace,monospace;background:#101c1cce;color:white;padding:6px 12px;border-radius:30px}
+#clock.live:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff645a;margin-right:8px}
+progress{width:100%;height:7px;accent-color:#dafa87;margin-bottom:10px}
+#stop{color:#892b21}#err{color:#8a3323;font-weight:600;margin:8px 0}
+[hidden]{display:none!important}#actions{margin-top:10px}#take{margin-bottom:12px}
+@media (orientation:landscape) and (max-height:550px){main{max-width:none;padding:6px 12px}header{display:none}
+#session{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;align-items:center}#session[hidden]{display:none}
+video{max-height:94svh}.card{padding:12px;margin:4px 0}h2{font-size:1.1rem}#session p{font-size:14px}button{padding:8px;min-height:42px}}
+</style></head>
+<body><main>
+<header><span>NSUT &nbsp; / &nbsp; FIELD GUIDE</span><span>DWARKA</span></header>
+<div id="err" role="alert"></div>
+<section id="setup">
+<h1>Map a campus walk</h1>
+<p>Record one continuous route. Start with the block sign and keep each turn in view.</p>
+<div class="row"><div><label for="block">Location</label><select id="block">
+<option>Block 6</option><option>Block 4</option><option>Block 5</option><option>Other building</option></select></div>
+<div><label for="route">Route</label><select id="route"><option>Stairs</option><option>Courtyard</option><option>Classroom</option><option>Approach</option></select></div></div>
+<div class="card"><div class="tag" id="goal"></div><h2 id="title"></h2><p id="intro"></p><button id="open" class="lime">Open camera</button></div>
+<p class="sub">Camera only. No microphone, GPS or automatic uploads. Save the clip before leaving. Record only where permitted and avoid people, private information and restricted spaces.</p>
+<details><summary id="overview">Preview the route</summary><ol id="list"></ol></details>
+<p class="sub">Use the rear camera at 1×. Hold the phone level, preferably sideways. Stop before tapping or turning. Keep your eyes on the stairs and use the handrail. If recording here is unavailable, follow the prompts with your phone’s Camera app.</p>
+</section>
+<section id="session" hidden>
+<div id="view"><video id="camera" muted autoplay playsinline></video><div id="clock">Preview</div></div>
+<div><div class="card" aria-live="polite"><div class="tag" id="step"></div><progress id="progress"></progress><h2 id="shot"></h2><p id="prompt"></p></div>
+<button id="start" class="primary">Start recording</button>
+<div class="row" id="actions"><button id="back">Cancel</button><button id="next" class="primary" hidden>Next view</button><button id="stop" hidden>Stop</button></div></div>
+</section>
+<section id="done" hidden>
+<h1>Review your walk</h1><p id="summary"></p><video id="take" playsinline controls></video>
+<a class="btn primary" id="save">Save video</a>
+<div class="row" id="actions2" style="margin:10px 0"><button id="share" hidden>Share video</button><a class="btn" id="notes">Save timestamps</a></div>
+<p class="sub">Check that the video is saved in Files or Photos. Attach the original clip here in ChatGPT, or put it in a folder you share with the assistant. Timestamps are optional. Nothing is sent automatically.</p>
+<button id="again">Another walk</button>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);
+const routes=[
+ ['Entrance to first landing','Show which side the stairs are on, how far they are from the door and which way the flight turns.',
+ ['Frame the block sign','Stand far enough back to fit the sign, entrance and path together. Hold for three seconds.'],
+ ['Walk through the doors','Keep the doorway centred. Show steps, ramps or gates. Stop just inside, still facing forward.'],
+ ['Show the junction','Pan slowly left, straight, then right. Include the courtyard opening and the start of each corridor.'],
+ ['Follow the route to the stairs','Walk normally. Pause at each turn and show the previous corridor and the next one together. Stay on this prompt until the stair foot.'],
+ ['Show the stair foot','From a few steps back, frame the first flight, both rails and nearest room sign. Turn back to show where you came from.'],
+ ['Climb to the landing','When safe, walk up without watching the screen. Stop on the landing. Show the flight below and how the next flight turns.'],
+ ['Show the upper exit','Continue only if safe. From the upper landing show the floor number, both corridors and nearest door. Hold still, then stop.']],
+ ['Entrance to garden','Connect the doorway to the gallery, paths, trees and opposite wing.',
+ ['Sign and entrance','Frame both together for three seconds. Walk through the door without cutting.'],
+ ['First crossing','Pause just inside. Pan left and right to show stairs, side rooms and the route ahead.'],
+ ['Walk the corridor','Keep both walls and a strip of floor in view. Pause at openings and turns.'],
+ ['At the courtyard edge','Stay under the roof. Pan across the gallery, benches, columns and side paths. Tilt up to the balconies.'],
+ ['Follow one path','Film the actual route around planters or trees to the opposite side. Include the path edges.'],
+ ['Look back','Face the entrance. Pan slowly around the court in four overlapping views, including all floors.']],
+ ['Corridor to classroom','Locate a permitted empty room, then show its shape, windows, furniture and board.',
+ ['Start at a landmark','Show the floor sign or stair landing and the corridor leading to the room.'],
+ ['Walk to the door','Keep nearby door numbers and all turns visible. Pause at the room label.'],
+ ['Show the entrance','Film the whole door frame and threshold. Only enter with permission and when the room is empty.'],
+ ['From the first corner','Pan slowly from the teaching wall across the desk rows to the windows. Include floor and ceiling.'],
+ ['From the opposite corner','Look back at the door. Show aisle widths, furniture spacing and the back wall.'],
+ ['Show a size reference','Include a full door or floor tile. If you know its measured width, give it in your message with the video. Avoid screens and papers.']],
+ ['Path to building','Map the approach, adjacent buildings, façade and entrance height.',
+ ['Start at a known junction','Show a path sign or recognizable landmark, then turn towards the building.'],
+ ['Walk the approach','Keep the path edges in view. Pause at forks and include neighbouring entrances.'],
+ ['Left corner','From a safe spot show the front and left side together from ground to roof.'],
+ ['Straight on','Frame the full façade, then the nameboard and entry steps. Keep vertical edges upright.'],
+ ['Right corner','Overlap the front view and show the right wall, roofline and surrounding path.']]]
+let stream,rec,chunks=[],marks=[],t0,timer,index=0,urls=[],file,run,dirty=false;
+function render(){
+ run=routes[$('route').selectedIndex];$('title').textContent=run[0];$('intro').textContent=run[1];
+ $('goal').textContent=$('block').value+' · '+(run.length-2)+' views';
+ $('list').replaceChildren();
+ for(const [label,detail] of run.slice(2)){
+  const li=document.createElement('li'),span=document.createElement('span');
+  li.textContent=label;span.textContent=detail;li.append(span);$('list').append(li)
+ }
+}
+$('block').onchange=$('route').onchange=render;render();
+function screen(id){for(const k of ['setup','session','done'])$(k).hidden=k!==id;scrollTo(0,0)}
+function message(s){$('err').textContent=s}
+function show(){
+ const [name,detail]=run[index+2];
+ $('shot').textContent=name;$('prompt').textContent=detail;
+ $('step').textContent=$('block').value+' · '+(index+1)+' / '+(run.length-2);
+ $('progress').max=run.length-2;$('progress').value=index+1;
+ $('next').hidden=!rec||index===run.length-3;$('back').disabled=!!rec&&!index;
+ if(rec?.state==='recording')marks.push({seconds:Math.round((performance.now()-t0)/100)/10,view:name});
+}
+function closeStream(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('camera').srcObject=null}
+$('open').onclick=async()=>{
+ message('');$('open').disabled=true;
+ try{
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error();
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  $('camera').srcObject=stream;index=0;rec=null;
+  $('start').hidden=false;$('stop').hidden=true;$('back').textContent='Cancel';$('clock').textContent='Preview';
+  stream.getVideoTracks()[0].onended=()=>{if(rec)finish();else{closeStream();screen('setup')}message('Camera interrupted. Check your last clip.')};
+  show();screen('session');await $('camera').play()
+ }catch(e){closeStream();screen('setup');message('Camera unavailable. Open in Safari or Chrome over HTTPS and allow camera access, or use the route preview below.')}
+ finally{$('open').disabled=false}
+};
+function url(blob){const v=URL.createObjectURL(blob);urls.push(v);return v}
+function review(type){
+ clearInterval(timer);closeStream();rec=null;$('stop').disabled=false;$('clock').className='';
+ if(!chunks.length){screen('setup');message('No video was captured. Try the phone camera with the route preview.');return}
+ const base='NSUT-'+$('block').value.replaceAll(' ','-')+'-'+$('route').value+'-'+Date.now();
+ const ext=type.includes('mp4')?'mp4':'webm';
+ file=new File(chunks,base+'.'+ext,{type:type.split(';')[0]});chunks=[];dirty=true;
+ $('take').src=$('save').href=url(file);$('save').download=file.name;
+ $('notes').href=url(new Blob([JSON.stringify({video:file.name,marks},null,2)],{type:'application/json'}));$('notes').download=base+'.json';
+ $('summary').textContent=$('block').value+' · '+$('route').value+' · '+(file.size/1e6).toFixed(1)+' MB';
+ $('share').hidden=!navigator.canShare?.({files:[file]});screen('done')
+}
+$('start').onclick=()=>{
+ try{
+  const preferred=['video/mp4','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  rec=new MediaRecorder(stream,preferred?{mimeType:preferred}:undefined);marks=[];chunks=[];
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec.onerror=()=>message('Recording interrupted. Check the saved portion before continuing.');
+  rec.onstop=()=>review(chunks[0]?.type||rec.mimeType||preferred||'video/webm');
+  rec.start(1000);t0=performance.now();show();$('clock').className='live';$('clock').textContent='00:00';
+  $('start').hidden=true;$('back').textContent='Back';$('stop').hidden=false;
+  timer=setInterval(()=>{const s=Math.floor((performance.now()-t0)/1000);$('clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(s>=300){message('Five-minute clip complete. Save it before starting the next walk.');finish()}},500)
+ }catch(e){rec=null;message('Recording unavailable. Cancel and use your phone camera with the route preview.')}
+};
+function finish(){if(rec?.state==='recording'){rec.stop();$('stop').disabled=true}}
+$('stop').onclick=finish;
+$('back').onclick=()=>{if(!rec){closeStream();screen('setup')}else if(index){index--;show()}};
+$('next').onclick=()=>{if(index<run.length-3){index++;show()}};
+$('share').onclick=async()=>{try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')message('Use Save video instead.')}};
+$('again').onclick=()=>{
+ if(!confirm('Start a new walk? The current recording will be cleared. Save it first.'))return;
+ dirty=false;$('take').pause();$('take').removeAttribute('src');urls.forEach(u=>URL.revokeObjectURL(u));urls=[];file=null;message('');screen('setup')
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec)finish()});
+window.addEventListener('beforeunload',e=>{if(dirty||rec){e.preventDefault();e.returnValue=true}});
+</script></body></html>

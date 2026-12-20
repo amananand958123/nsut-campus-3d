@@ -1400,9 +1400,10 @@ const InteriorLayout = (() => {
         const partition = profile.type==='auditorium' ? Math.max(2.55,depth*.234) : Math.max(2.45,depth-roomDepth);
         // In the two signed walks, the front doors look straight into
         // the inner court. Keep the teaching room intact in a side bay.
-        const hasCourt=(feature.id===12821731||feature.id===12821732)&&half===5.5&&rings.length>1;
+        const hasCourt=rings.length>1&&((feature.id===12821731||feature.id===12821732)&&half===5.5||
+          feature.id===12824489&&half===4.5&&depth===13);
         const court=hasCourt?academicCourt(feature.id,half):null;
-        const upperDoor=half>4?.65:.45,roomDoor=court?3.96:upperDoor;
+        const upperDoor=half>4?.65:.45,roomDoor=court?(court.link?3.24:3.96):upperDoor;
         // Keep a full landing beyond the final tread before the room wall.
         const upperPartition=upper?
           (profile.academicWing?Math.max(depth-upperRoomDepth,stair.z1+landingDepth):depth-upperRoomDepth):null;
@@ -1425,17 +1426,23 @@ const InteriorLayout = (() => {
   }
 
   function academicCourt(id,half){
-    const end=id===12821731?19.115:18.52;
-    const lab=7.34,limit=lab+half,far=end+17;
+    // The inner ring of Block 6 projects towards the garden. Its end
+    // runs from (-1.56,21.22) to (2.50,21.12) in entrance coordinates.
+    const link=id===12824489;
+    const end=link?24:id===12821731?19.115:18.52;
+    const portal=link?21.18:end, gallery=link?4.12:7;
+    const lab=half+1.84,limit=lab+half,far=end+17;
     // Local boxes are shared by the scene, the pedestrian and the plan.
     const features=[];
     const put=(kind,x,z,w,d,h)=>features.push({kind,x,z,w,d,h});
     for(const side of [-1,1]){
-      put('pier',side*2.23,4.05,.59,.65,3.34);
-      put('seat',side*2.23,5.75,.58,2.72,.47);
-      put('pier',side*2.23,7.43,.59,.63,3.34);
-      for(const x of [2.34,6.10])put('pier',side*x,end-.32,.66,.69,3.52);
-      put('seat',side*4.22,end-.31,3.08,.63,.49);
+      const row=side*(link?1.94:2.23);
+      put('pier',row,4.05,.59,.65,3.34);
+      put('seat',row,link?5.51:5.75,.58,link?2.24:2.72,.47);
+      put('pier',row,link?6.97:7.43,.59,.63,3.34);
+      for(const x of (link?[1.94,3.82]:[2.34,6.10]))put('pier',side*x,end-.32,.66,.69,3.52);
+      put('seat',side*(link?2.88:4.22),end-.31,link?1.20:3.08,.63,.49);
+      if(link)put('hedge',side*5.56,end+.12,2.88,.61,.57);
       put('hedge',side*1.73,end+5.05,.56,8.38,.52);
       for(const z of [2.4,5.35,8.2])put('topiary',side*2.69,end+z,.65,.66,2.1);
       put('bed',side*4.12,end+10.83,4.32,2.32,.52);
@@ -1445,7 +1452,7 @@ const InteriorLayout = (() => {
     }
     put('tree',0,end+11.3,.75,.75,8.8);
     put('border',0,far+.13,14.05,.48,.64);
-    return {end,lab,limit,far,features};
+    return {end,lab,limit,far,features,link,portal,gallery};
   }
 
   function bounds(l,level){
@@ -1540,8 +1547,15 @@ const InteriorLayout = (() => {
       wall(court.limit,court.limit+.14,partition,depth);
       wall(1.8,court.limit,depth,depth+.16);
       wall(-7,-1.80,depth,depth+.16);
-      wall(-7.16,-7,depth,court.end);
-      wall(7,7.16,depth,court.end);
+      const {link,portal,gallery}=court,begin=link?portal+.14:depth;
+      if(link){
+        wall(-1.56,-1.39,depth,begin);
+        wall(1.39,1.56,depth,begin);
+        wall(-gallery,-1.39,portal,begin);
+        wall(1.39,gallery,portal,begin);
+      }
+      wall(-gallery-.16,-gallery,begin,court.end);
+      wall(gallery,gallery+.16,begin,court.end);
       for(const {x,z,w,d,h} of court.features)add(x-w/2,x+w/2,z-d/2,z+d/2,floorY,floorY+h,'court');
       for(const side of [-1,1])add(side*half-.075,side*half+.075,.23,depth,floorY+storey,floorY+2*storey);
       add(-half,half,depth,depth+.16,floorY+storey,floorY+2*storey);
@@ -1612,6 +1626,7 @@ const InteriorLayout = (() => {
       if(z<layout.partition&&Math.abs(x)>layout.half-radius)return null;
       if(z>=layout.partition&&z<layout.depth&&x< -1.8+radius)return null;
       if(z>=layout.depth&&x>7-radius)return null;
+      if(c.link&&z>=layout.depth&&z<c.end&&Math.abs(x)>(z<c.portal?1.39:c.gallery)-radius)return null;
     }else if (Math.abs(x)>layout.half-radius || z>layout.depth-radius) return null;
     if(layout.previewOnly)openness=0;
     if(z<.35 && (current>1||Math.abs(x)>doorHalf-radius||openness<=.83))return null;
@@ -2865,7 +2880,7 @@ function addReferenceEntrances() {
   // The plaques in the two December walks identify the two departmental
   // porches. Distances are fitted to the mapped door and inner ring.
   function academicEntrance(l,g){
-    const four=l.id===12821731,c=l.court,porch=4.24;
+    const four=l.id===12821731,c=l.court,six=c.link,porch=4.24;
     const b=(m,x,y,z,w,h,d)=>block(g,m,x,y,z,w,h,d);
     const plain=(color,r=.83)=>new THREE.MeshStandardMaterial({color,roughness:r});
     const granite=new THREE.MeshStandardMaterial(mapped('stone',1,1,.22));
@@ -2907,7 +2922,7 @@ function addReferenceEntrances() {
       for(let j=-4;j<=4;j++)b(graphite,side*4.67,1.83+j*.172,-.524,2.36,.022,.034);
       for(const j of [-1,0,1])b(aluminium,side*4.67+j*1.14,1.82,-.536,.042,1.51,.06);
       // Slender concertina grille beside the two swinging leaves.
-      const folds=four?5:11;
+      const folds=four?5:six?7:11;
       for(let j=0;j<folds;j++){
         const u=side*(1.53+j*.105);
         b(sheet,u,1.38,-.409,.046,2.65,.048);
@@ -2950,13 +2965,14 @@ function addReferenceEntrances() {
     b(headM,0,3.175,-4.786,.224,.224,.105);
     for(const x of [-1.65,1.65])b(headM,x,3.046,-2.54,.12,.04,.12);
     canopyBounds(l,4.78,4.7,3.06);
-    const departments=four?
+    const departments=six?
+      ['INSTRUMENTATION AND CONTROL ENGINEERING','MANUFACTURING PROCESSES AND AUTOMATION ENGINEERING']:four?
       ['DEPARTMENT OF ELECTRONICS AND COMMUNICATION ENGINEERING','DEPARTMENT OF BIOLOGICAL SCIENCES AND ENGINEERING']:
       ['DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING','DEPARTMENT OF INFORMATION TECHNOLOGY'];
     b(sheet,0,3.933,-4.711,6.13,1.11,.073);
     board(departments,0,3.933,-4.753,6.075,1.069,'#079dcc',54);
     const plaqueX=four?-2.84:2.84;
-    board(['BLOCK',four?'4':'5'],plaqueX,1.744,-4.676,.726,.816,'#0069a2',347);
+    board(['BLOCK',six?'6':four?'4':'5'],plaqueX,1.744,-4.676,.726,.816,'#0069a2',347);
     board(['CCTV','IN OPERATION'],plaqueX,1.084,-4.677,.46,.242,'#147698',182);
     let noticeMaterial;
     const notice=(x,y,z,rot=0,w=.66,h=.87)=>{
@@ -2989,15 +3005,38 @@ function addReferenceEntrances() {
     // Open cross-gallery, stone seats and barred sidelights.
     const frost=plain(0x6b7775),jamb=plain(0xbab7a6);
     for(const side of [-1,1]){
-      const x=side*1.786;
-      b(brick,x,1.77,11.82,.095,3.28,4.76);
-      b(granite,side*1.708,.534,11.82,.052,.827,4.76);
-      b(slate,side*1.709,.95,11.82,.058,.041,4.76);
-      for(const z of [10.67,12.95]){
+      const x=side*1.786,mid=l.partition+2.37;
+      b(brick,x,1.77,mid,.095,3.28,4.76);
+      b(granite,side*1.708,.534,mid,.052,.827,4.76);
+      b(slate,side*1.709,.95,mid,.058,.041,4.76);
+      for(const z of [l.partition+1.22,l.partition+3.50]){
         b(frost,side*1.71,1.906,z,.073,1.55,1.88);
         for(let j=-4;j<=4;j++)b(sheet,side*1.679,1.88+j*.162,z,.042,.019,1.83);
         for(const k of [-1,0,1])b(jamb,side*1.676,1.906,z+k*.91,.059,1.58,.046);
         b(sand,side*1.63,1.102,z,.237,.082,1.93);
+      }
+      if(six){
+        // The recessed link stays within the narrow stem of the mapped wing.
+        const length=c.portal-l.depth;
+        b(granite,side*1.36,.57,l.depth+length/2,.07,.91,length);
+        b(cap,side*1.35,1.03,l.depth+length/2,.085,.045,length);
+        for(let j=0;j<4;j++){
+          const z=l.depth+(j+.5)*length/4;
+          b(brick,side*1.36,2.21,z,.08,2.34,length/4);
+          b(jamb,side*1.30,2.09,z,.065,1.65,1.63);
+          b(glass,side*1.251,2.09,z,.044,1.52,1.53);
+          for(const u of [-.47,0,.47])b(aluminium,side*1.22,2.09,z+u,.033,1.54,.034);
+          for(const h of [1.89,2.67])b(aluminium,side*1.22,h,z,.037,.03,1.54);
+          b(sand,side*1.29,1.22,z,.18,.083,1.69);
+        }
+        const z=(c.portal+c.end)/2;
+        b(brick,side*4.08,1.76,z,.115,3.27,c.end-c.portal);
+        b(plinth,side*4,.54,z,.078,.83,c.end-c.portal);
+        b(slate,side*3.98,1.94,z,.12,1.25,2.27);
+        for(let j=-1;j<=1;j++)notice(side*3.91,1.93,z+j*.62,-side*Math.PI/2,.46,.64);
+        b(brick,side*2.74,1.77,c.portal+.17,2.72,3.30,.06);
+        b(plinth,side*2.74,.55,c.portal+.22,2.72,.86,.06);
+        continue;
       }
       // The shorter Block 5 gallery ends at the rear lab wall. A fixed
       // length here would project brickwork through its teaching board.
@@ -3020,9 +3059,10 @@ function addReferenceEntrances() {
         }
       }
     }
-    b(sand,0,3.274,c.end-.29,14.03,.298,.725);
-    for(const z of [4.08,7.45,9.43,14.04,c.end-2.26]){
-      b(sand,0,3.265,z,Math.abs(z-14)<1?14:10.94,.294,.197);
+    b(sand,0,3.274,c.end-.29,c.gallery*2+.03,.298,.725);
+    for(const z of (six?[4.08,6.97,8.43,13,15.1,17.2,19.3,21.4]:[4.08,7.45,9.43,14.04,c.end-2.26])){
+      const span=six?(z<13?8.96:z<c.portal?2.78:8.24):Math.abs(z-14)<1?14:10.94;
+      b(sand,0,3.265,z,span,.294,.197);
       b(headM,0,3.096,z,.14,.045,.132);
     }
     // The side paths return behind the tree. The low brick edges keep
@@ -5223,8 +5263,8 @@ const interiorEntrances = new Map([...indoorLayouts.values()].filter(l=>!l.previ
 
 function cutPortal(geometry, layout, rear=false) {
   const court=layout.court;
-  const opening=rear?7:InteriorLayout.doorHalf;
-  const centerZ=rear?court.end:0,tolerance=rear?.6:.47;
+  const opening=rear?(court.link?1.39:7):InteriorLayout.doorHalf;
+  const centerZ=rear?court.portal:0,tolerance=rear?.6:.47;
   const components=['position','normal','uv'];
   const attrs=components.map(name=>geometry.getAttribute(name));
   const output=attrs.map(()=>[]);
@@ -5485,17 +5525,22 @@ function buildInterior(layout) {
   paving(-doorHalf,doorHalf,-.01,.20,floorY);
   if(court){
     paving(half,court.limit,partition,depth,floorY);
-    paving(-7,7,depth,court.end,floorY);
+    const {link,portal,gallery}=court,begin=link?portal:depth;
+    if(link){
+      paving(-1.5,1.5,depth,portal,floorY);
+      slab(-1.5,1.5,depth,portal,floorY+storey,'ceiling');
+    }
+    paving(-gallery,gallery,begin,court.end,floorY);
     slab(half,court.limit,partition,depth,floorY+storey,'ceiling');
-    slab(-7,7,depth,court.end,floorY+storey,'ceiling');
+    slab(-gallery,gallery,begin,court.end,floorY+storey,'ceiling');
     // Black terrazzo inlay along the covered routes and around each return.
     for(const side of [-1,1]){
-      add('metal',side*1.34,floorY+.005,court.end/2,.098,.005,court.end);
-      for(const z of [1.08,8.78,14.58,court.end-1.16]){
-        const edge=z<14?half:7;
+      add('metal',side*(link?1.16:1.34),floorY+.005,court.end/2,.098,.005,court.end);
+      for(const z of [1.08,partition-.67,begin+.58,court.end-1.16]){
+        const edge=z<depth?half:gallery;
         add('metal',side*(edge+1.38)/2,floorY+.005,z,edge-1.38,.005,.096);
       }
-      add('metal',side*6.66,floorY+.005,(court.end+depth)/2,.09,.006,court.end-depth-.5);
+      add('metal',side*(gallery-.34),floorY+.005,(court.end+begin)/2,.09,.006,court.end-begin-.5);
     }
   }
   if(stair){
@@ -6068,7 +6113,7 @@ function buildInterior(layout) {
     const furnishings=layout.furnishing;
     // Move the existing furnished lab and its collision boxes together.
     const offsets=new Map([...pieces].map(([k,list])=>[k,list.length]));
-    const solidStart=solids.length,childStart=group.children.length;
+    const solidStart=solids.length,childStart=group.children.length,cylinderStart=cylinders.length;
     const shellStart=chairShells.length,frameStart=chairFrames.length;
     if(furnishings==='electronics'){
       // Block 4's Electronics I/II photo shows benches lining the walls.
@@ -6276,6 +6321,7 @@ function buildInterior(layout) {
     if(court){
       for(const [k,list] of pieces)for(let i=offsets.get(k)||0;i<list.length;i++)list[i][0]+=labX;
       for(const part of group.children.slice(childStart))part.position.x+=labX;
+      for(const part of cylinders.slice(cylinderStart))part.x+=labX;
       for(const a of solids.slice(solidStart)){a.x0+=labX;a.x1+=labX}
       for(const part of [...chairShells.slice(shellStart),...chairFrames.slice(frameStart)])part[0]+=labX;
     }
@@ -7347,7 +7393,9 @@ function drawFloorPlan(ctx,size,level) {
     ctx.fillStyle='#efe6d1';rect(-l.half,l.half,0,l.depth);
     if(l.court&&!level){
       rect(l.half,l.court.limit,l.partition,l.depth);
-      rect(-7,7,l.depth,l.court.end);
+      const {link,portal,gallery}=l.court;
+      if(link)rect(-1.39,1.39,l.depth,portal);
+      rect(-gallery,gallery,link?portal:l.depth,l.court.end);
       ctx.fillStyle='#b4c8a3';rect(-7,7,l.court.end,l.court.far);
       ctx.fillStyle='#efe6d1';rect(-1.38,1.38,l.court.end,l.court.far);
       rect(-7,7,l.court.end+8.72,l.court.end+9.85);
