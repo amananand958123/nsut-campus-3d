@@ -2,15 +2,17 @@
 
 Walk the NSUT Dwarka campus in 3D, get walking directions, and follow the route through your phone camera (AR).
 
-[Walk the campus](https://amananand958123.github.io/nsut-campus-3d/) · [Open the campus map](https://amananand958123.github.io/nsut-campus-3d/map.html)
+[Walk the campus](https://amananand958123.github.io/nsut-campus-3d/) · [Play NSUT After Hours](https://amananand958123.github.io/nsut-campus-3d/after-hours.html) · [Open the campus map](https://amananand958123.github.io/nsut-campus-3d/map.html)
 
 Data: © OpenStreetMap contributors (ODbL) · tree canopy © Meta & WRI (CC BY 4.0) · imagery © Esri (streamed, not stored). Building heights partly approximated; see the in-page notes.
 
 ## Walkable interiors
 
-Use **Explore → Walkable interiors** to choose one of fifteen interior previews. Tick **Start inside the room** before you choose, or approach the entrance and tap **Go inside**. You can also walk through the glass doors. At the Library, either side staircase leads to the raised entrance. Tap the building name indoors to collapse the controls. Raman and Saraswati have sample interiors. The Central Workshop fitting hall opens directly from the menu. The outdoor Workshop approaches remain approximate.
+Use **Explore → Walkable interiors** to choose one of 24 walkable interiors. Tick **Start inside the room** before you choose, or approach the entrance and tap **Go inside**. You can also walk through the glass doors. At the Library, either side staircase leads to the raised entrance. Tap the building name indoors to collapse the controls. Raman and Saraswati have sample interiors. The Central Workshop fitting hall is accessible from campus and from the menu. The outdoor Workshop approaches remain approximate.
 
 The lecture theatre has two stepped aisles and 125 seats. Eight interiors have an upper level. Use the stairs or approach the lift doors until **Take lift** becomes available. **Floor plan** shows a route to the room or point you choose. **Exit tour** returns you outside. Room layouts, furnishings, teaching slides and the canteen menu are illustrative.
+
+Blocks 4, 5 and 6 each have 15 classrooms per modelled floor, with 90 classrooms across six floors. Choose A–O on either floor plan. In After Hours, press **M → Campus map** to pin a classroom. Room labels and layouts are approximate.
 
 ## Campus landmarks
 

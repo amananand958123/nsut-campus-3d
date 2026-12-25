@@ -1329,9 +1329,18 @@ body:has(#dismount:not([hidden])) #portal-cue{display:none!important}
 // Layouts are illustrative. Only the outer footprint and entrance anchor come from OSM.
 const InteriorLayout = (() => {
   const profiles = {
+    12824485:{name:'Ramanujan Hostel',room:'Reading room',type:'common',furnishing:'reading'},
+    12824487:{name:'Aryabhata Hostel',room:'Common room',type:'common',furnishing:'lounge'},
+    12824488:{name:'Bhaskara Hostel',room:'Study room',type:'common',furnishing:'reading',plinth:.285},
+    952148795:{name:'Alaknanda Hostel',room:'Common room',type:'common',furnishing:'lounge'},
+    952398080:{name:'Guest House',room:'Reception lounge',type:'common',furnishing:'guest'},
+    952398107:{name:'Medical Centre',room:'Waiting area',type:'common',furnishing:'medical'},
+    952398066:{name:'Kaveri Hostel',room:'Reading room',type:'common',furnishing:'reading',front:[54.81,298.87]},
+    952398088:{name:'J. C. Bose Hostel',room:'Common room',type:'common',furnishing:'lounge',front:[-337.56,289.59]},
+    15484610:{name:'Department of Design',room:'Drawing studio',type:'common',furnishing:'drawing',front:[-429.56,332.28],plinth:.486},
     12824486: {name:'Raman Hostel',room:'Corridor and mess preview',type:'residence',furnishing:'raman'},
     12829797: {name:'Saraswati Hostel',room:'Student room preview',type:'residence',furnishing:'saraswati'},
-    12824490: {name:'Central Workshop · fitting hall preview',room:'Fitting hall preview',type:'workshop',previewOnly:true},
+    12824490: {name:'Central Workshop',room:'Fitting hall',type:'workshop',fitFrontage:true},
     5260165: {name:'Library Block', room:'Stacks & reading hall', upperRoom:'Central Computer Centre & Digital Library', type:'library', levels:2, hasLift:true},
     12821731: {name:'Block 4', academicWing:true, room:'Electronics lab preview', upperRoom:'VLSI lab preview', type:'classroom', furnishing:'electronics', upperType:'vlsi', levels:2, hasLift:true},
     12821733: {name:'Connecting Block', room:'Classroom 110', upperRoom:'Mini Auditorium', type:'classroom', upperType:'mini-auditorium', upperAisle:[.58,7.36], levels:2, hasLift:true},
@@ -1362,16 +1371,29 @@ const InteriorLayout = (() => {
       const q = project(g.c);
       return Math.hypot(p[0]-q[0],p[1]-q[1]) < .08;
     })).sort((a,b)=>Number(b.main)-Number(a.main));
-    // A direct workshop study is fitted to a mapped shell. Its alignment
-    // has no bearing on any outdoor doorway or navigation destination.
-    if(profile.previewOnly){
+    // Model a walkable workshop doorway on the fitted frontage. Its
+    // position is approximate, so it is not added to the OSM gate data.
+    if(profile.front){
+      // Project the modelled doorway back onto the correct polygon edge.
+      // Separate buildings can share an OSM relation and building name.
+      const [x,y]=profile.front;
+      for(let j=1;j<rings[0].length;j++){
+        const [u,v]=rings[0][j-1],[a,b]=rings[0][j],len=Math.hypot(a-u,b-v);
+        if(len<3.4)continue;
+        const dx=(a-u)/len,dy=(b-v)/len,t=(x-u)*dx+(y-v)*dy;
+        if(t<1.5||t>len-1.5||Math.abs((x-u)*dy-(y-v)*dx)>.12)continue;
+        doors.push({local:[u+t*dx,v+t*dy],d:[dx,dy]});
+      }
+    }
+    if(profile.fitFrontage){
       for(let j=1;j<rings[0].length;j++){
         const a=rings[0][j-1],b=rings[0][j],dx=b[0]-a[0],dy=b[1]-a[1],width=Math.hypot(dx,dy);
         if(width>=9)doors.push({local:[(a[0]+b[0])/2,(a[1]+b[1])/2],d:[dx/width,dy/width]});
       }
     }
     if (!doors.length && profile.door) doors.push(profile.door);
-    const sizes = [[5.5,14],[4.5,13],[3.75,11.5],[3,9],[3,7],[2.6,7]];
+    const sizes = profile.type==='common'?
+      [[4.5,12],[3.2,10],[3,8.9],[3,7.5],[2.72,7],[2.3,7],[1.65,10]]:[[5.5,14],[4.5,13],[3.75,11.5],[3,9],[3,7],[2.6,7]];
     if(profile.furnishing==='saraswati')sizes.push([2.23,8],[2.10,7.5]);
     if(profile.type==='auditorium')sizes.unshift([6.4,17.8],[6.2,16.4]);
     for (const gate of doors) {
@@ -1396,14 +1418,14 @@ const InteriorLayout = (() => {
         const landingDepth=1.45;
         const top=profile.academicWing?clamp(depth-upperRoomDepth-landingDepth,7.95,8.35):8.35;
         const stair=upper?{x0:-half+.25,x1:-half+2.05,z0:profile.academicWing?top-5.7:2.65,z1:top}:null;
-        const roomDepth = ['canteen','workshop','residence'].includes(profile.type)?6.65:profile.type==='library'?5.18:4.55;
+        const roomDepth = profile.type==='common'?depth-2.53:['canteen','workshop','residence'].includes(profile.type)?6.65:profile.type==='library'?5.18:4.55;
         const partition = profile.type==='auditorium' ? Math.max(2.55,depth*.234) : Math.max(2.45,depth-roomDepth);
         // In the two signed walks, the front doors look straight into
         // the inner court. Keep the teaching room intact in a side bay.
         const hasCourt=rings.length>1&&((feature.id===12821731||feature.id===12821732)&&half===5.5||
           feature.id===12824489&&half===4.5&&depth===13);
-        const court=hasCourt?academicCourt(feature.id,half):null;
-        const upperDoor=half>4?.65:.45,roomDoor=court?(court.link?3.24:3.96):upperDoor;
+        const court=hasCourt?academicCourt(feature.id,half,partition,depth):null;
+        const upperDoor=profile.type==='common'?0:half>4?.65:.45,roomDoor=court?(court.link?3.24:3.96):upperDoor;
         // Keep a full landing beyond the final tread before the room wall.
         const upperPartition=upper?
           (profile.academicWing?Math.max(depth-upperRoomDepth,stair.z1+landingDepth):depth-upperRoomDepth):null;
@@ -1425,7 +1447,7 @@ const InteriorLayout = (() => {
     return null;
   }
 
-  function academicCourt(id,half){
+  function academicCourt(id,half,partition,depth){
     // The inner ring of Block 6 projects towards the garden. Its end
     // runs from (-1.56,21.22) to (2.50,21.12) in entrance coordinates.
     const link=id===12824489;
@@ -1452,16 +1474,142 @@ const InteriorLayout = (() => {
     }
     put('tree',0,end+11.3,.75,.75,8.8);
     put('border',0,far+.13,14.05,.48,.64);
-    return {end,lab,limit,far,features,link,portal,gallery};
+    // Modelled bays within the front wing. Keep the stair and the existing
+    // teaching lab in place. The transverse hall goes around the stair.
+    const exitX=link?-10.58:-11.84, left=exitX-1, hallEnd=partition+2.24;
+    const classes=[
+      {key:'classA',letter:'A',x0:half+.15,x1:12.28,z0:2.40,z1:partition,door:[half,5.15],target:[half+.58,5.15]},
+      {key:'classB',letter:'B',x0:exitX+1,x1:-half-.15,z0:2.40,z1:partition,door:[-half-1.36,partition],target:[-half-1.36,partition-.76]},
+      {key:'classC',letter:'C',x0:left,x1:left+5.44,z0:hallEnd,z1:depth+(link?1.54:2.90),door:[left+4.23,hallEnd],target:[left+4.23,hallEnd+.76]}
+    ];
+    const court={end,lab,limit,far,features,link,portal,gallery,exitX,left,hallEnd,classes};
+    court.floors=[0,1].map(level=>teachingFloor(court,half,partition,level));
+    for(const r of classes)r.level=0;
+    classes.push(...court.floors[0].rooms);
+    court.upperClasses=court.floors[1].rooms;
+    return court;
+  }
+
+  // The two modelled storeys have about fifteen classrooms each. Each
+  // corridor starts at an open end on the original stair hall. Its outline
+  // follows the bends of the mapped shell without crossing the open court.
+  function teachingFloor(court,half,partition,level){
+    const {link,left,hallEnd}=court;
+    const x=level?-half:left,z=level?8.13:partition,t=level?10.15:hallEnd;
+    const outline=link?[
+      [x,z],[-18.7,z],[-27,17.7],[-27,52],[33,52],[33,49.6],
+      [-24,49.6],[-24,18.8],[-17.5,t],[x,t]
+    ]:[
+      [x,z],[-21.42,z],[-21.42,20.74],[-26,25.78],[-26,33.5],
+      [-20.8,33.5],[-20.8,49.6],[-23.6,49.6],[-23.6,51.66],
+      [23.3,51.66],[23.3,49.6],[-18.1,49.6],[-18.1,31.84],
+      [-23.35,26.05],[-18.5,20.91],[-18.5,t],[x,t]
+    ];
+    const rooms=[];
+    // Each room opens into the corridor. Local u runs across the desks
+    // and v runs from the doorway to the chalkboard.
+    function bay(letter,x0,x1,z0,z1,side){
+      const [nx,nz]=side;
+      const w=nx?z1-z0:x1-x0,d=nx?x1-x0:z1-z0;
+      const cx=(x0+x1)/2,cz=(z0+z1)/2;
+      const at=(u,v)=>[cx+u*nz+(v-d/2)*nx,cz-u*nx+(v-d/2)*nz];
+      const door=at(0,0);
+      rooms.push({letter,key:(level?'upperClass':'class')+letter,level,
+        x0,x1,z0,z1,door,target:at(0,.79),nx,nz,w,d,at});
+    }
+    const front=[0,-1],rear=[0,1],west=[-1,0],east=[1,0];
+    if(level){
+      bay('A',left,-half-.18,2.48,z,front);
+      bay('B',left,-half-.18,t,link?14.37:16.48,rear);
+    }
+    if(link){
+      bay(level?'C':'D',-17.28,left-.22,t,18.7,rear);
+      bay(level?'D':'E',-24,-17.54,19.06,25.92,east);
+      bay(level?'E':'F',-24,-17.54,26.10,33.31,east);
+      bay(level?'F':'G',-34.6,-27,35.41,43.29,west);
+      bay(level?'G':'H',-33,-27,43.47,51.79,west);
+      const letters=level?'HIJKL':'IJKL';
+      const pitch=30/letters.length;
+      for(let i=0;i<letters.length;i++)
+        bay(letters[i],-15+pitch*i+.09,-15+pitch*(i+1)-.09,52,61.46,rear);
+      bay('M',20.1,26.88,42.2,49.6,front);
+      bay('N',27.06,32.8,42.2,49.6,front);
+      bay('O',24.58,32.64,52,60.22,rear);
+    }else{
+      bay(level?'C':'D',-17.36,left-.24,1.62,z,front);
+      bay(level?'D':'E',-28.88,-20.8,33.72,40.34,west);
+      bay('F',-26.38,-20.8,40.52,49.44,west);
+      if(level)bay('E',-18.1,-12.08,36.93,42.8,east);
+      bay('G',-18.1,-10.38,level?42.98:40.6,49.42,east);
+      const limits=[-19.12,-13.16,-6.58,0,6.58,13.16,19.12];
+      for(let i=0;i<6;i++)
+        bay('HIJKLM'[i],limits[i]+.09,limits[i+1]-.09,51.66,i===0||i===5?55.85:60.88,rear);
+      bay('N',10.45,17.73,40.6,49.6,front);
+      bay('O',17.91,23.12,40.6,49.6,front);
+    }
+    rooms.sort((a,b)=>a.letter.localeCompare(b.letter));
+    return {level,outline,rooms};
+  }
+
+  function inTeachingFloor(plan,x,z){
+    if(z<1.6||z>61.5)return false;
+    for(const r of plan.rooms)
+      if(x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1)return true;
+    const p=plan.outline;
+    let inside=false;
+    for(let i=0,j=p.length-1;i<p.length;j=i++){
+      const a=p[i],b=p[j];
+      if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+    }
+    const [end,start]=p[0];
+    return inside||x>=end&&x<=end+radius&&z>=start&&z<=p.at(-1)[1];
+  }
+
+  // Keep render walls, plan walls and collision tests on the same segments.
+  function teachingWalls(plan,walls){
+    const low=floorY+storey*plan.level,high=low+storey-.13;
+    function line(a,b,lintel=false){
+      const [x,z]=a,[u,v]=b;
+      const len=Math.hypot(x-u,z-v);
+      if(len<.001)return;
+      walls.push({kind:'teaching',low:low+(lintel?2.46:0),high,
+        x0:Math.min(x,u)-.07,x1:Math.max(x,u)+.07,z0:Math.min(z,v)-.07,z1:Math.max(z,v)+.07,
+        a,b,len});
+    }
+    for(let i=1;i<plan.outline.length;i++){
+      const a=plan.outline[i-1],b=plan.outline[i];
+      const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+      const gaps=[];
+      for(const {door:[x,z]} of plan.rooms){
+        const along=((x-a[0])*dx+(z-a[1])*dz)/length;
+        if(along>.86&&along<length-.86&&Math.abs((x-a[0])*dz-(z-a[1])*dx)<.001)gaps.push(along);
+      }
+      const at=d=>[a[0]+dx*d/length,a[1]+dz*d/length];
+      let last=a;
+      for(const d of gaps.sort((a,b)=>a-b)){
+        line(last,at(d-.86));line(at(d-.86),at(d+.86),true);last=at(d+.86);
+      }
+      line(last,b);
+    }
+    for(const {w,d,at} of plan.rooms){
+      for(const side of [-w/2,w/2])line(at(side,0),at(side,d));
+      line(at(-w/2,d),at(w/2,d));
+    }
   }
 
   function bounds(l,level){
-    return l.court&&!level?[-7,l.court.limit,l.court.far]:[-l.half,l.half,l.depth];
+    if(!l.court)return [-l.half,l.half,l.depth];
+    return l.court.link?[-34.8,34.8,61.65]:[-29,29,61.1];
   }
 
   // The selector and the walking guide must agree on the room and the door.
   function roomDestinations(l) {
     const result={room:{name:l.room,level:0,target:[l.roomDoor,l.partition+.71],entry:[roomHalf-radius,.48]}};
+    if(l.court){
+      for(const r of l.court.classes)result[r.key]={name:'Classroom '+r.letter,level:0,target:r.target};
+      for(const r of l.court.upperClasses)result[r.key]={name:'Classroom '+r.letter+' · Upper floor',level:1,target:r.target};
+      result.sideExit={name:'Side exit',level:0,target:[l.court.exitX,.55],arrival:'Walk out through the side exit.'};
+    }
     if(l.recreation){
       const entry=[.40,l.recreation.doorHalf-radius];
       result['table-tennis']={name:'Table tennis',level:1,target:[l.recreation.side+.57,l.recreation.doors[0]],entry};
@@ -1471,7 +1619,7 @@ const InteriorLayout = (() => {
       if(!l.upperAisle)result.upper.entry=[upperHalf-radius,.48];
     }
     if(l.theatre)result['theatre-back']={name:'Back of lecture theatre',level:0,target:[l.theatre.aisle,l.depth-.61]};
-    result.exit={name:l.previewOnly?'Preview entrance':'Campus exit',level:0,target:[0,.48],entrance:true,
+    result.exit={name:l.previewOnly?'Preview entrance':'Campus exit',level:0,target:[-.53,.55],entrance:true,
       arrival:l.previewOnly?'Use Exit tour to return to campus.':'Exit through the glass doors.'};
     return result;
   }
@@ -1536,13 +1684,36 @@ const InteriorLayout = (() => {
       const h=floorY+storey-.14;
       const wall=(a,b,c,d)=>add(a,b,c,d,floorY,h,'courtWall');
       // Hall, side teaching bay and the transverse covered gallery.
+      const {classes:[a,b,c],left,exitX,hallEnd}=court;
+      const lintel=(x0,x1,z0,z1)=>add(x0,x1,z0,z1,floorY+2.5,h,'courtWall');
+      function passage(x0,x1,z,door){
+        wall(x0,door-.89,z-.09,z+.09);
+        wall(door+.89,x1,z-.09,z+.09);
+        lintel(door-.89,door+.89,z-.09,z+.09);
+      }
       wall(-half-.15,-half,.23,partition);
-      wall(half,half+.15,.23,partition);
-      wall(-half,-1.8,partition-.11,partition+.11);
-      wall(-1.96,-1.8,partition,depth);
+      wall(half,half+.15,.23,a.door[1]-.88);
+      wall(half,half+.15,a.door[1]+.88,partition);
+      lintel(half,half+.15,a.door[1]-.88,a.door[1]+.88);
+      wall(half+.15,a.x1,a.z0-.14,a.z0);
+      wall(a.x1,a.x1+.14,a.z0-.14,partition);
+      wall(b.x0-.14,b.x0,.23,partition);
+      wall(b.x0,b.x1,b.z0-.14,b.z0);
+      wall(left-.14,left,.23,partition);
+      lintel(left-.14,left,partition,hallEnd);
+      wall(left-.14,left,hallEnd,c.z1+.14);
+      wall(left,exitX-.84,.015,.24);
+      wall(exitX+.84,b.x0,.015,.24);
+      lintel(exitX-.84,exitX+.84,.015,.24);
+      passage(b.x0,-1.8,partition,b.door[0]);
+      passage(left,-1.8,hallEnd,c.door[0]);
+      wall(c.x1,c.x1+.14,hallEnd,c.z1);
+      wall(left,c.x1+.14,c.z1,c.z1+.14);
+      lintel(-1.96,-1.8,partition,hallEnd);
+      wall(-1.96,-1.8,hallEnd,depth);
       wall(1.68,1.84,partition,depth);
       wall(1.8,roomDoor-roomHalf,partition-.11,partition+.11);
-      wall(roomDoor+roomHalf,court.limit,partition-.11,partition+.11);
+      wall(roomDoor+roomHalf,Math.max(court.limit,a.x1),partition-.11,partition+.11);
       add(roomDoor-roomHalf,roomDoor+roomHalf,partition-.11,partition+.11,floorY+2.46,h,'courtWall');
       wall(court.limit,court.limit+.14,partition,depth);
       wall(1.8,court.limit,depth,depth+.16);
@@ -1557,7 +1728,13 @@ const InteriorLayout = (() => {
       wall(-gallery-.16,-gallery,begin,court.end);
       wall(gallery,gallery+.16,begin,court.end);
       for(const {x,z,w,d,h} of court.features)add(x-w/2,x+w/2,z-d/2,z+d/2,floorY,floorY+h,'court');
-      for(const side of [-1,1])add(side*half-.075,side*half+.075,.23,depth,floorY+storey,floorY+2*storey);
+      const y=floorY+storey,top=y+storey;
+      add(half-.075,half+.075,.23,depth,y,top);
+      const start=stair.z1+.09,finish=Math.min(upperPartition-.11,10.15);
+      add(-half-.075,-half+.075,.23,start,y,top);
+      add(-half-.075,-half+.075,finish,depth,y,top);
+      add(-half-.075,-half+.075,start,finish,y+2.46,top);
+      for(const plan of court.floors)teachingWalls(plan,walls);
       add(-half,half,depth,depth+.16,floorY+storey,floorY+2*storey);
     }else{
     add(-half-.16,-half,.0,depth,floorY,floorY+storey*(upper?2:1));
@@ -1609,10 +1786,32 @@ const InteriorLayout = (() => {
     return floorY;
   }
 
+  // A long floor can have hundreds of seats. Index frozen solids once and
+  // query only the nearby rows while walking or sampling candidate routes.
+  const obstacleRows=new WeakMap();
+  function rowAt(obstacles,z){
+    if(!Object.isFrozen(obstacles)||obstacles.length<250)return obstacles;
+    let rows=obstacleRows.get(obstacles);
+    if(!rows){
+      rows=new Map();
+      for(const o of obstacles)for(let j=Math.floor(o.z0-radius);j<=Math.floor(o.z1+radius);j++){
+        if(!rows.has(j))rows.set(j,[]);
+        rows.get(j).push(o);
+      }
+      obstacleRows.set(obstacles,rows);
+    }
+    return rows.get(Math.floor(z))||[];
+  }
   function hits(x,z,foot,obstacles) {
-    for(const o of obstacles){
+    for(const o of rowAt(obstacles,z)){
       if(o.low>=foot+1.82||o.high<=foot+.25||
          x<=o.x0-radius||x>=o.x1+radius||z<=o.z0-radius||z>=o.z1+radius)continue;
+      if(o.kind==='teaching'){
+        const [u,v]=o.a,dx=o.b[0]-u,dz=o.b[1]-v;
+        const t=clamp(((x-u)*dx+(z-v)*dz)/(o.len*o.len),0,1);
+        if((x-u-dx*t)**2+(z-v-dz*t)**2<(radius+.07)**2)return true;
+        continue;
+      }
       const dx=x-clamp(x,o.x0,o.x1),dz=z-clamp(z,o.z0,o.z1);
       if(dx*dx+dz*dz<radius*radius)return true;
     }
@@ -1620,16 +1819,32 @@ const InteriorLayout = (() => {
   }
 
   function step(layout,x,z,current,openness,obstacles) {
-    if(layout.court&&current<floorY+storey-.3){
+    const level=+(current>=floorY+storey-.3);
+    const plan=layout.court?.floors[level];
+    if(plan&&inTeachingFloor(plan,x,z)){
+      const y=floorY+level*storey;
+      return Math.abs(y-current)>.26||hits(x,z,y,obstacles)?null:y;
+    }
+    if(layout.court&&!level){
       const c=layout.court;
-      if(z>c.far-radius||x< -7+radius||x>c.limit-radius)return null;
-      if(z<layout.partition&&Math.abs(x)>layout.half-radius)return null;
-      if(z>=layout.partition&&z<layout.depth&&x< -1.8+radius)return null;
-      if(z>=layout.depth&&x>7-radius)return null;
-      if(c.link&&z>=layout.depth&&z<c.end&&Math.abs(x)>(z<c.portal?1.39:c.gallery)-radius)return null;
+      const [a,b,r]=c.classes;
+      const inWing=(x>=c.left+radius&&x<=-1.8+radius&&(
+        (x<=b.x0&&z>=-1.5&&z<layout.partition)||
+        (x<=b.x1&&z>=b.z0&&z<layout.partition)||
+        (z>=layout.partition&&z<=c.hallEnd)||
+        (x<=r.x1&&z>=c.hallEnd&&z<=r.z1)))||
+        (x>=layout.half-radius&&x<=a.x1&&z>=a.z0&&z<layout.partition);
+      if(!inWing){
+        if(z>c.far-radius||x< -7+radius||x>c.limit-radius)return null;
+        if(z<layout.partition&&Math.abs(x)>layout.half-radius)return null;
+        if(z>=layout.partition&&z<layout.depth&&x< -1.8+radius)return null;
+        if(z>=layout.depth&&x>7-radius)return null;
+        if(c.link&&z>=layout.depth&&z<c.end&&Math.abs(x)>(z<c.portal?1.39:c.gallery)-radius)return null;
+      }
     }else if (Math.abs(x)>layout.half-radius || z>layout.depth-radius) return null;
     if(layout.previewOnly)openness=0;
-    if(z<.35 && (current>1||Math.abs(x)>doorHalf-radius||openness<=.83))return null;
+    const sideDoor=layout.court&&Math.abs(x-layout.court.exitX)<.84-radius;
+    if(z<.35 && (current>1||!sideDoor&&(Math.abs(x)>doorHalf-radius||openness<=.83)))return null;
     // The planner supplies fully open doors. For actual walking, test the
     // current angle against the same hinges as the animated entrance.
     if(current<1 && z<1.4 && openness>.01){
@@ -1692,28 +1907,47 @@ const InteriorLayout = (() => {
       grid=floors[level]??=roomGrid(l,obstacles,level);
     }else grid=roomGrid(l,obstacles,level);
     const {nx,cells,links,coords,xs,zs}=grid;
-    let start=-1,finish=-1,minFrom=Infinity,minTo=Infinity;
-    for(let j=0;j<zs.length;j++){
-      const fromZ=(zs[j]-from[1])**2,toZ=(zs[j]-target[1])**2;
-      if(fromZ>=minFrom&&toZ>=minTo)continue;
-      for(let k=0;k<nx;k++){
-        const i=j*nx+k;
-        if(!cells[i])continue;
-        const df=(xs[k]-from[0])**2+fromZ,dt=(xs[k]-target[0])**2+toZ;
-        if(df<minFrom){minFrom=df;start=i}
-        if(dt<minTo){minTo=dt;finish=i}
+    // Most waypoints and live player positions lie on open cells. Start
+    // there and stop as soon as the next ring cannot improve the result.
+    function nearest([x,z]){
+      const dx=xs[1]-xs[0],dz=zs[1]-zs[0];
+      const col=clamp(Math.round((x-xs[0])/dx),0,nx-1);
+      const row=clamp(Math.round((z-zs[0])/dz),0,zs.length-1);
+      let pick=-1,best=Infinity;
+      for(let ring=0;ring<Math.max(nx,zs.length);ring++){
+        const consider=(j,k)=>{
+          if(j<0||k<0||j>=zs.length||k>=nx)return;
+          const i=j*nx+k,d=(x-xs[k])**2+(z-zs[j])**2;
+          if(cells[i]&&(d<best||d===best&&i<pick)){best=d;pick=i}
+        };
+        for(let k=col-ring;k<=col+ring;k++){
+          consider(row-ring,k);if(ring)consider(row+ring,k);
+        }
+        for(let j=row-ring+1;j<row+ring;j++){
+          consider(j,col-ring);consider(j,col+ring);
+        }
+        if(best<((ring+.5)*Math.min(dx,dz))**2)break;
       }
+      return pick;
     }
+    const start=nearest(from),finish=nearest(target);
     if(start<0||finish<0)return [];
-    const parent=new Int32Array(cells.length).fill(-1),queue=[start];
+    // Retain one search frontier per floor. Choosing a different room
+    // from the same landing can continue the previous search.
+    if(grid.start!==start){
+      grid.start=start;grid.head=0;grid.tail=1;
+      grid.parent??=new Int32Array(cells.length);
+      grid.queue??=new Int32Array(cells.length);
+      grid.parent.fill(-1);grid.parent[start]=start;grid.queue[0]=start;
+    }
+    const {parent,queue}=grid;
     const offsets=[-1,1,-nx,nx];
-    parent[start]=start;
-    for(let h=0;h<queue.length&&parent[finish]===-1;h++){
-      const i=queue[h];
+    while(grid.head<grid.tail&&parent[finish]===-1){
+      const i=queue[grid.head++];
       for(let d=0;d<offsets.length;d++){
         const j=i+offsets[d];
         if(!(links[i]&(1<<d))||parent[j]>=0)continue;
-        parent[j]=i;queue.push(j);
+        parent[j]=i;queue[grid.tail++]=j;
       }
     }
     if(parent[finish]<0)return [];
@@ -1738,6 +1972,7 @@ const InteriorLayout = (() => {
     if(layout.type==='library')target=[2.38,depth-.76];
     if(layout.type==='canteen')target=[-2.62,depth-1.77];
     if(layout.type==='classroom'||layout.type==='smartclass')target=[-layout.half*.229,depth-.28];
+    if(layout.type==='common')target=[.14,depth-.08];
     if(layout.type==='reception'||layout.type==='tp')target=[layout.type==='tp'?-.63:.05,depth];
     if(layout.type==='studio')target=[-layout.half*.31,depth-.47];
     if(layout.type==='shopping')target=[-layout.half*.38,depth-1.15];
@@ -3006,10 +3241,13 @@ function addReferenceEntrances() {
     const frost=plain(0x6b7775),jamb=plain(0xbab7a6);
     for(const side of [-1,1]){
       const x=side*1.786,mid=l.partition+2.37;
-      b(brick,x,1.77,mid,.095,3.28,4.76);
-      b(granite,side*1.708,.534,mid,.052,.827,4.76);
-      b(slate,side*1.709,.95,mid,.058,.041,4.76);
+      // Leave the transverse teaching corridor open on the stair side.
+      const cut=side<0?c.hallEnd-l.partition:0,wallRun=4.76-cut;
+      b(brick,x,1.77,mid+cut/2,.095,3.28,wallRun);
+      b(granite,side*1.708,.534,mid+cut/2,.052,.827,wallRun);
+      b(slate,side*1.709,.95,mid+cut/2,.058,.041,wallRun);
       for(const z of [l.partition+1.22,l.partition+3.50]){
+        if(side<0&&z<c.hallEnd)continue;
         b(frost,side*1.71,1.906,z,.073,1.55,1.88);
         for(let j=-4;j<=4;j++)b(sheet,side*1.679,1.88+j*.162,z,.042,.019,1.83);
         for(const k of [-1,0,1])b(jamb,side*1.676,1.906,z+k*.91,.059,1.58,.046);
@@ -3440,9 +3678,11 @@ function addDesignFrontage(){
   for(const x of [balconyX-.98,balconyX+.98])block(bronze,x,floor+.762,-1.826,.043,.75,.043);
   for(const rise of [.69,.89,1.09])block(bronze,balconyX,floor+rise,-1.83,width,.032,.042);
  }
- block(dark,balconyX,1.57,-.207,width,3.14,.235);
- block(glass,balconyX,1.63,-.367,1.85,2.48,.065);
- block(bronze,balconyX,1.63,-.423,.046,2.48,.04);
+ if(!indoorLayouts.has(f.id)){
+  block(dark,balconyX,1.57,-.207,width,3.14,.235);
+  block(glass,balconyX,1.63,-.367,1.85,2.48,.065);
+  block(bronze,balconyX,1.63,-.423,.046,2.48,.04);
+ }
  // Match the visible grade to the proxy used by walking and the camera.
  const slope=.53/7.48,start=-2.93,finish=4.55,z=-2.10;
  const ramp=block(panel,(start+finish)/2,.278,z,Math.hypot(7.48,.53),.143,1.54);
@@ -3558,8 +3798,10 @@ function addResidentialFrontages(){
     block(group,base,side*2.66,.342,-.148,2.28,.681,.076);
     block(group,mortar,side*1.374,1.27,-.14,.21,2.54,.31);
    }
-   block(group,glass,0,1.287,-.097,2.47,2.38,.055);
-   for(const x of [-1.24,0,1.24])block(group,windowFrame,x,1.287,-.145,.049,2.4,.044);
+   if(!indoorLayouts.has(f.id)){
+    block(group,glass,0,1.287,-.097,2.47,2.38,.055);
+    for(const x of [-1.24,0,1.24])block(group,windowFrame,x,1.287,-.145,.049,2.4,.044);
+   }
    block(group,mortar,0,2.589,-.48,3.22,.17,1.07);
    block(group,pavement,0,.063,-2.67,3.37,.126,5.31);
    namedBoard(group,'NSUT MEDICAL CENTRE',0,2.92,-.18,3.47);
@@ -3592,6 +3834,7 @@ function addResidentialFrontages(){
    residentialRamps.push({cx,cy,nx,ny,half,deck,reach,rise});
   }else residentialRamps.push({cx,cy,nx,ny,half,deck:reach,reach,rise});
   const height=2.35;
+  if(!indoorLayouts.has(f.id)){
   block(group,shade,0,rise+height/2,-.045,2.75,height,.065);
   for(const side of [-1,1]){
    block(group,glass,side*.553,rise+height/2,-.094,1.067,height-.16,.058);
@@ -3599,6 +3842,7 @@ function addResidentialFrontages(){
    block(group,steel,side*.088,rise+1.02,-.16,.036,.36,.061);
   }
   for(const y of [.025,1.12,height-.03])block(group,windowFrame,0,rise+y,-.135,2.32,.049,.052);
+  }
   block(group,mortar,0,rise+height+.064,-.23,2.86,.147,.51);
   if(!arya)namedBoard(group,title,0,bh?6.95:6.60,-.227,bh?3.12:3.42);
   if(arya){
@@ -4400,6 +4644,67 @@ const adminWings=()=>placeData.wings.map(g=>g.coordinates.map(r=>r.map(P)));
 const campusFootprints=feature=>feature.id===adminPassage.id
  ?adminWings():[RINGS(feature).map(r=>r.map(P))];
 
+// Illustrative missing links in local metres. Keep survey data separate,
+// and feed these same polylines to paving, surface heights and navigation.
+const campusLinks=[
+ // The service lanes bend around the hostel and staff housing footprints.
+ ['South return',3.25,[[27.31,-423.73],[29.91,-426.33],[46,-475],[46.65,-478.93]]],
+ ['Housing cross street',4,[[-161.89,-463.74],[-157.34,-460.49],[-144.99,-457.24],[-136.54,-459.19],[-127.5,-459.89]]],
+ ['Placement bypass',4,[[180.16,-310.02],[181.46,-299.62],[184.06,-295.07],[186.66,-261.92],[186.66,-256.07],[185,-235.85]]],
+ ['Workshop junction',4,[[68.13,66.47],[51.88,62.57],[47.99,63.87]]],
+ // Short returns to existing paths. Cars can turn at the head of a spur.
+ ['South walk',2.4,[[-115.36,-525.21],[-115.65,-517.25]]],
+ ['Housing walk',2,[[-85.62,-378.15],[-90.82,-369.05],[-96.02,-351.5],[-101.35,-349.04]]],
+ ['Housing west',2.4,[[-198.87,-368.51],[-196.27,-373.06],[-194.97,-373.71],[-189.03,-373.49]]],
+ ['Housing east',2.4,[[-76.96,-484.87],[-73.47,-483.84]]],
+ ['Northwest walk',2.4,[[-412.97,321.28],[-433.45,314.85]]],
+ ['Lakeside walk',2.4,[[-115.64,422.74],[-52.3,421.17],[-24.75,449.76]]],
+ ['West footpath',2.2,[[-206.45,-18.16],[-205.27,-22.21]]],
+ ['South footpath',2.2,[[-122.21,-224.72],[-124.68,-216.33]]],
+ ['Admin garden',2.2,[[-98.58,-103.43],[-67.1,-74.73],[-32.25,-8.92]]],
+ ['Library east',2.2,[[160.89,-92.96],[169.96,-88.27]]],
+ ['Library north',2,[[79.41,-60.67],[78.76,-58.72],[76.86,-55.53]]],
+ ['East footpath',2,[[144.3,-33.63],[154,-33.14]]],
+ ['South court west',1.85,[[-11.44,-306.27],[-12.74,-304.97],[-14.97,-293.87]]],
+ ['South court east',1.85,[[50.93,-288.26],[50.28,-288.91],[49.63,-288.91],[48.33,-288.26],[47.3,-275.9]]],
+ // Door aprons and the new cross-corridor exits.
+ ['Lecture Theatre',2.4,[[-50.59,98.04],[-49.29,98.04],[-31.74,72.04],[-32.39,70.74],[-38.16,67.65]]],
+ ['Academic court',2.4,[[-50.59,98.04],[-49.94,98.04],[-31.09,90.89],[-18.09,92.19],[-16.14,92.84],[-16.08,95.22]]],
+ ['Students’ Centre',2.4,[[-96.81,62.5],[-93.7,51.68]]],
+ ['Smart Class',2.4,[[-16.08,95.22],[-10.41,75.71]]],
+ ['Fashion',1.95,[[119.74,49.04],[125.59,49.04],[126.89,50.34],[127.5,64.6]]],
+ ['Placement',2.4,[[159.6,-255.71],[156.25,-244.21]]],
+ ['Block 4 exit',2,[[-40.37,-140.02],[-41.67,-132.87],[-45.57,-123.77],[-46.14,-120.09]]],
+ ['Block 5 exit',2,[[42.73,-116.39],[36.88,-100.14],[36.65,-95.87]]],
+ ['Block 6 exit',2,[[-27.49,-21.93],[-31.05,-8.60]]],
+ ['Alaknanda Hostel',2.2,[[174.24,-328.29],[184.56,-325.32]]],
+ ['J. C. Bose Hostel',2.2,[[-337.17,288.25],[-332.62,275.9],[-332.5,271.64]]],
+ ['Kaveri Hostel',1.64,[[55.2,297.52],[53.25,294.92],[31.8,285.82],[28.84,284]]],
+ ['Design ramp',1.58,[[-421.25,330.03],[-412.97,321.28]]],
+ ['Fitting hall',2.4,[[111.08,120.01],[105.13,120.45],[105.13,112],[94.08,88.6],[94.73,85.59]]]
+];
+// Drop-off pads end at path junctions, leaving pedestrian routes distinct.
+// Each tuple records the original tip, a point behind it, radius and setback.
+const campusBays=[
+ [[-225.59,217.42],[-252.72,209.03],4.15,0],
+ [[-241.45,171.2],[-252.72,209.03],3,0],
+ [[-82.37,-161.51],[-125.97,-174.16],4.12,0],
+ [[-98.58,-103.43],[-142.17,-115.8],3.46,0],
+ [[-85.62,-378.15],[-125.16,-389.21],2.7,1.95],
+ [[-115.36,-525.21],[-106.11,-522.55],4.25,0],
+ [[-87.67,-448.75],[-106.81,-454.10],3,0],
+ [[-412.97,321.28],[-392.70,254.07],3.84,0],
+ [[-76.96,-484.87],[-72.51,-499.89],2.64,0],
+ [[-317.72,132.86],[-327.81,130.02],2.82,0],
+ [[-52.30,421.17],[-24.32,429.26],5.65,0],
+ [[-198.87,-368.51],[-202.05,-357.09],3,0],
+ [[-165.86,-366.96],[-171.19,-348.35],3.98,0],
+ [[29.57,-172.45],[58.76,-272.57],3.12,3.08]
+].map(([tip,from,r,setback])=>{
+ const angle=Math.atan2(from[1]-tip[1],from[0]-tip[0]);
+ return {tip,r,angle,center:[tip[0]+setback*Math.cos(angle),tip[1]+setback*Math.sin(angle)]};
+});
+
 THREE.ColorManagement.legacyMode=false;
 let R;
 try{R=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true,stencil:true,alpha:true})}
@@ -5040,7 +5345,7 @@ for(const f of GROUND.features){const k=f.properties.k,p=f.properties,g=f.geomet
  }
 }
 // Each type covers a separate stencil bit, so a road can still sit under a path.
-function drawRibbonLayer(lines,elevation,material,bit,order){
+function drawRibbonLayer(lines,elevation,material,bit,order,projected=false){
  material.stencilWrite=true;
  material.stencilWriteMask=bit;
  material.stencilFuncMask=bit;
@@ -5048,7 +5353,7 @@ function drawRibbonLayer(lines,elevation,material,bit,order){
  material.stencilFunc=THREE.NotEqualStencilFunc;
  material.stencilZPass=THREE.ReplaceStencilOp;
  const ordered=lines.slice().sort((a,b)=>b[1]-a[1]);
- const mesh=new THREE.Mesh(ribbons(ordered,elevation),material);
+ const mesh=new THREE.Mesh(ribbons(ordered,elevation,projected),material);
  mesh.renderOrder=order;
  mesh.receiveShadow=true;
  S.add(mesh);
@@ -5261,14 +5566,14 @@ for (const feature of D.features) {
 }
 const interiorEntrances = new Map([...indoorLayouts.values()].filter(l=>!l.previewOnly).map(l=>[l.gate,l]));
 
-function cutPortal(geometry, layout, rear=false) {
+function cutPortal(geometry, layout, rear=false, side=false) {
   const court=layout.court;
-  const opening=rear?(court.link?1.39:7):InteriorLayout.doorHalf;
+  const opening=side?.84:rear?(court.link?1.39:7):InteriorLayout.doorHalf;
   const centerZ=rear?court.portal:0,tolerance=rear?.6:.47;
   const components=['position','normal','uv'];
   const attrs=components.map(name=>geometry.getAttribute(name));
   const output=attrs.map(()=>[]);
-  const raised=layout.id===LIBRARY_ID?libraryApproach.rise:0;
+  const raised=layout.id===LIBRARY_ID?libraryApproach.rise:(layout?.plinth||0);
   const cut=[
     ([,y])=>y-raised+.06,
     ([x])=>x+opening,
@@ -5304,7 +5609,7 @@ function cutPortal(geometry, layout, rear=false) {
       let poly=[i,i+1,i+2].map(j=>{
         const values=attrs.map(a=>Array.from(a.array.slice(j*a.itemSize,(j+1)*a.itemSize)));
         const [x,y,z]=values[0], [u,v]=layout.local(x,-z);
-        return {attrs:values,local:[u,y,v]};
+        return {attrs:values,local:[side?u-court.exitX:u,y,v]};
       });
       if(materialIndex!==1){emit(poly);continue}
       if(cut.some(plane=>poly.every(p=>plane(p.local)<0))){emit(poly);continue}
@@ -5318,7 +5623,8 @@ function cutPortal(geometry, layout, rear=false) {
   }
   output.forEach((a,i)=>replacement.setAttribute(components[i],new THREE.Float32BufferAttribute(a,attrs[i].itemSize)));
   geometry.dispose();
-  return court&&!rear?cutPortal(replacement,layout,true):replacement;
+  if(!court||side)return replacement;
+  return rear?cutPortal(replacement,layout,false,true):cutPortal(replacement,layout,true);
 }
 
 function buildInterior(layout) {
@@ -5326,7 +5632,7 @@ function buildInterior(layout) {
   const labX=court?.lab||0;
   const {floorY,storey,doorHalf,doorTop,stairParts}=InteriorLayout;
   const center=layout.world(0,0), group=new THREE.Group();
-  group.position.set(center[0],layout.id===LIBRARY_ID?libraryApproach.rise:0,-center[1]);group.rotation.y=angle;
+  group.position.set(center[0],layout.id===LIBRARY_ID?libraryApproach.rise:(layout?.plinth||0),-center[1]);group.rotation.y=angle;
   S.add(group);
   const materials=new Map(), pieces=new Map();
   const mats={
@@ -5402,7 +5708,7 @@ function buildInterior(layout) {
     add(key,x,y+h/2,z,w,h,d);
     solids.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,low:y,high:y+h});
   }
-  function label(heading,detail,x,y,z,w,h,rotation=0) {
+  function label(heading,detail,x,y,z,w,h,rotation=0,parent=group) {
     const image=tex(768,256,(g,width,height)=>{
       g.fillStyle='#173d36';g.fillRect(0,0,width,height);
       g.fillStyle='#d4b67d';g.fillRect(0,0,12,height);
@@ -5410,7 +5716,7 @@ function buildInterior(layout) {
       g.fillStyle='#fff7e4';g.font='600 80px system-ui';g.fillText(heading,44,187,width-85);
     });
     const face=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:image}));
-    face.position.set(x,y,z);face.rotation.y=rotation;group.add(face);
+    face.position.set(x,y,z);face.rotation.y=rotation;parent.add(face);
   }
   function display(map,x,y,z,width,height,rotation=Math.PI) {
     const panel=new THREE.Mesh(new THREE.PlaneGeometry(width,height),
@@ -5445,7 +5751,7 @@ function buildInterior(layout) {
   const lining=.071;
   for (const a of solids) {
     const isFront=a.z0<.02&&a.z1===.24;
-    if(a.kind==='stairGuard'||a.kind==='court')continue;
+    if(a.kind==='teaching'||a.kind==='stairGuard'||a.kind==='court')continue;
     if(a.kind==='courtWall'){
       // Allow for the barred windows and stone sill occupying the
       // corridor side of the lab wall. The full depth still blocks feet.
@@ -5495,9 +5801,11 @@ function buildInterior(layout) {
       const x=x0+uv.getX(i)*(x1-x0),z=z1-uv.getY(i)*(z1-z0);
       const daylight=Math.exp(-Math.max(0,court.end-z)*.58);
       const entrance=.19*Math.exp(-Math.abs(z-1)*.37);
-      const sideRoom=x>2&&z>partition&&z<depth;
+      const sideRoom=Math.abs(x)>half||x>2&&z>partition&&z<depth;
       const edge=Math.min(1,Math.min(x-x0,x1-x)*1.54);
-      const value=ground&&!sideRoom?(.28+entrance+.61*daylight)*(.66+.34*edge):1;
+      const grade=(.28+entrance+.61*daylight)*(.66+.34*edge);
+      const blend=THREE.MathUtils.smoothstep(Math.abs(x),1.82,8.1);
+      const value=!ground?1:sideRoom&&x>0?1:grade+(1-grade)*blend;
       colors.push(value,value,value);
     }
     mesh.geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
@@ -5667,10 +5975,374 @@ function buildInterior(layout) {
       }
     }
   }
+  if(court){
+    const {classes,exitX,left,hallEnd}=court;
+    const [a,b,c]=classes;
+    // Tile the full door reveals too. Keep the hall and the stair separate.
+    for(const [x0,x1,z0,z1] of [
+      [half,a.x1,a.z0,partition],[b.x0,b.x1,b.z0,partition],
+      [left,b.x0,.0,partition],[left,-1.8,partition,hallEnd],
+      [left,c.x1,hallEnd,c.z1]
+    ]){
+      paving(x0,x1,z0,z1,floorY);
+      slab(x0,x1,z0,z1,floorY+storey,'ceiling');
+    }
+    const y=floorY,mid=partition+1.12;
+    for(let x=-3.2;x>left;x-=3.1)add('lamp',x,y+3.16,mid,1.26,.06,.18);
+    // Stone dado and framed department notices break up the return hall.
+    for(const [z,end] of [[partition+.118,b.door[0]+.94],[hallEnd-.118,c.door[0]+.94]]){
+      const run=-1.96-end,u=(end-1.96)/2;
+      add('panel',u,y+.46,z,run,.92,.048);
+      add('trim',u,y+.94,z,run,.055,.074);
+      add('granite',u,y+.085,z,run,.17,.078);
+    }
+    label('D – O  /  Exit →','Teaching wing',left+.111,2.89,mid,1.92,.44,Math.PI/2);
+    label('A – O','Upper classrooms',-half+.18,y+storey+2.79,stair.z1+.71,1.14,.38,Math.PI/2);
+    label('Stairs','Main hall',-half-.18,y+storey+2.79,stair.z1+.71,1.14,.38,-Math.PI/2);
+    for(const sign of [-1,1]){
+      const u=exitX+(sign<0?-.96:.83);
+      add('panel',u,y+.51,partition/2,.058,.81,partition-.3);
+      add('trim',u,y+.94,partition/2,.078,.06,partition-.3);
+    }
+    for(const zz of [2.35,5.4]){
+      add('grain',exitX-.928,1.96,zz,.05,1.13,1.68);
+      add('green',exitX-.887,1.96,zz,.04,1.03,1.58);
+      for(const k of [-1,0,1]){
+        add(k?'paper':'ivory',exitX-.859,1.96,zz+k*.473,.018,.64,.38);
+        for(let i=0;i<7;i++)add(i?'panel':'blue',exitX-.845,2.16-i*.06,zz+k*.473,.014,.02,.28);
+      }
+    }
+    for(let z=1.75;z<partition;z+=3.2)add('lamp',exitX,y+3.16,z,.21,.06,1.15);
+    for(const side of [-1,1]){
+      add('green',exitX+side*.86,1.30,.06,.09,2.6,.39);
+      add('granite',exitX+side*.91,.25,partition/2,.05,.26,partition);
+      add('granite',(left-1.8)/2,y+.007,mid+side*.83,-left-1.8,.009,.055);
+    }
+    add('metal',exitX,2.57,.05,1.86,.12,.42);
+    add('ceiling',exitX,2.98,-.60,2.1,.14,1.40);
+    add('lamp',exitX,2.9,-.63,.76,.04,.14);
+    const slope=new THREE.Mesh(new THREE.PlaneGeometry(1.68,Math.hypot(1.1,y)),floorMat);
+    floorShade(slope,exitX-.84,exitX+.84,-1.1,0,false);
+    slope.rotation.x=ramp.rotation.x;slope.position.set(exitX,y/2+.002,-.55);group.add(slope);
+    // Cover the last strip between the path and the low end of the ramp.
+    add('granite',exitX,.04,-1.02,1.78,.08,1.36);
+    label('EXIT','To campus',exitX,2.80,.26,1.49,.42);
+    label('Side exit',layout.name,exitX,2.78,-.19,1.5,.39,Math.PI);
+    label('B – O  /  EXIT','Classrooms',-1.70,2.91,mid,1.96,.44,Math.PI/2);
+    add('metal',-.08,2.88,partition+.10,2.62,.53,.052);
+    for(const post of [-1,1])add('steel',post,3.27,partition+.10,.027,.34,.027);
+    label('B – O  /  EXIT  →','Side corridor',-.08,2.88,partition+.07,2.56,.48,Math.PI);
+    label('Main doors','Return via hall',-2.04,2.90,mid,1.78,.42,-Math.PI/2);
+    // Desks face the teaching wall. Preserve a central aisle, rear cross
+    // aisle, and a continuous route from each doorway to the front.
+    for(const room of [a,b,c]){
+      const {x0,x1,z0,z1,letter,door:[dx,dz]}=room;
+      const x=(x0+x1)/2,z=(z0+z1)/2,w=x1-x0,d=z1-z0;
+      const dir=room===b?-1:1,front=dir>0?z1:z0,back=dir>0?z0:z1;
+      const rows=d>6.8?3:d>4.6?2:1,deskW=Math.min(1.72,(w-2.74)/2),offset=.54+deskW/2;
+      const accent=room===a?'green':room===b?'blue':'burgundy';
+      const heading='Classroom '+letter;
+      label(heading,layout.name,dx-(room===a?.12:0),2.90,dz-(room===a?0:dir*.14),
+        1.81,.48,room===a?-Math.PI/2:dir>0?Math.PI:0);
+      for(const k of [-1,1]){
+        const jambX=room===a?dx+.045:dx+k*.88,jambZ=room===a?dz+k*.88:dz;
+        add(accent,jambX,y+1.25,jambZ,room===a?.28:.085,2.5,room===a?.085:.27);
+        add('lamp',x+k*w*.259,y+3.15,z,.19,.058,d*.68);
+        add('metal',x+k*w*.259,y+3.20,z,.25,.052,d*.70);
+      }
+      add(accent,dx,2.62,dz,room===a?.27:1.84,.092,room===a?1.84:.27);
+      const boardW=Math.min(w-.7,4.36);
+      add('grain',x,y+1.78,front-dir*.14,boardW,1.56,.075);
+      const board=tex(896,320,(g,w,h)=>{
+        g.fillStyle=room===c?'#e9eee2':'#25463f';g.fillRect(0,0,w,h);
+        const chalk=room===c?'#234b62':'#f4f3db';
+        g.fillStyle=chalk;g.font='32px system-ui';
+        const topic={electronics:['Signal sampling','Periodic signals','Wave propagation'],computer:['Time complexity','Binary search','Graph traversal'],robotics:['Process control','Feedback systems','Sensor calibration']}[layout.furnishing][classes.indexOf(room)];
+        g.fillText(topic,34,57);
+        g.font='21px system-ui';g.fillText(layout.name+'    /    '+letter,729,53);
+        g.strokeStyle=chalk;g.lineWidth=2;g.beginPath();g.moveTo(36,77);g.lineTo(855,77);
+        for(const u of [77,488]){g.moveTo(u,105);g.lineTo(u,279);g.moveTo(u-12,202);g.lineTo(u+333,202)}
+        g.stroke();
+        for(let j=0;j<2;j++){
+          g.strokeStyle=room===c?'#9e4337':'#ffe5a0';g.lineWidth=3;g.beginPath();
+          for(let i=0;i<=312;i++){
+            const t=i/312;
+            const v=layout.furnishing==='computer'?
+              (j?Math.log2(1+31*t)/5:t)*(room===b?1.16:1.28)-.32:
+              layout.furnishing==='robotics'&&room===c?t*1.32-.46+(j?0:.13*Math.sin(t*6)):
+              Math.sin(t*Math.PI*(room===b?6:4))*(j?Math.exp(-t*2.4):1);
+            const u=77+j*411+i;
+            g.lineTo(u,202-v*74);
+          }
+          g.stroke();
+        }
+      });
+      display(board,x,y+1.78,front-dir*.182,boardW-.11,1.45,dir>0?Math.PI:0);
+      add('metal',x,y+.997,front-dir*.217,boardW,.038,.18);
+      add('ivory',x-.31,y+1.034,front-dir*.23,.14,.035,.067);
+      for(let row=0;row<rows;row++)for(const k of [-1,1]){
+        const tx=x+k*offset,tz=back+dir*(1.88+row*1.28);
+        table(tx,tz,y,deskW,.49,false);
+        add('trim',tx,y+.55,tz+dir*.16,deskW-.12,.24,.033);
+        for(const side of [-1,1]){
+          const sx=tx+side*deskW*.235,sz=tz-dir*.524;
+          readingChair(sx,y,sz,-dir);
+          solids.push({x0:sx-.23,x1:sx+.23,z0:sz-.21,z1:sz+.21,low:y,high:y+.91});
+          if((side+row+k)%3===0){
+            add(accent,sx,y+.79,tz,.235,.024,.31);
+            add('paper',sx,y+.806,tz,.218,.01,.30);
+            add('blue',sx+.148,y+.786,tz,.014,.012,.145);
+          }
+        }
+      }
+      const podium=x-.32*w;
+      solid('grain',podium,y,front-dir*.81,.69,1.04,.51);
+      add(accent,podium,y+1.055,front-dir*.81,.76,.047,.57);
+      // Tall, split panes with deep sills and a restrained ceiling fan.
+      for(let i=-1;i<=1;i++){
+        const u=room===a?x1-.052:x0+.052,v=z+i*d*.29;
+        const inner=room===a?-1:1;
+        add('glassLite',u,y+1.90,v,.053,1.57,d*.27);
+        for(const m of [-1,0,1])add('metal',u+inner*.04,y+1.9,v+m*d*.134,.05,1.60,.035);
+        for(const h of [1.10,2.21,2.69])add('steel',u+inner*.045,y+h,v,.058,.039,d*.282);
+        add('granite',u+inner*.064,y+1.06,v,.20,.068,d*.289);
+        add('panel',u,y+.504,v,.045,.99,d*.289);
+      }
+      cylinder('ivory',x,y+2.99,z,.023,.47);
+      cylinder('metal',x,y+2.754,z,.13,.155);
+      for(const k of [-1,1]){
+        add('ivory',x+k*.44,y+2.76,z,.73,.036,.15);
+        add('ivory',x,y+2.76,z+k*.44,.15,.036,.73);
+      }
+    }
+  }
+  // Group classroom furniture by floor and material. The building loads
+  // near its entrance, but only the current extension needs to be drawn.
+  const teachingGroups=[];
+  if(court){
+    const atlas=tex(2048,1024,g=>{
+      const subjects={
+        electronics:['Sine waves','Attenuation','Phase shift','Amplitude modulation'],
+        computer:['Linear search','Binary search','Quadratic growth','Merge sort'],
+        robotics:['Step response','First order lag','Damped oscillation','Sensor noise']
+      }[layout.furnishing];
+      for(let i=0;i<30;i++){
+        const x=i%5*408,z=Math.floor(i/5)*100;
+        g.fillStyle=i<15?'#17453f':'#243f61';g.fillRect(x,z,408,100);
+        g.fillStyle='#edc985';g.fillRect(x+6,z+6,5,88);
+        g.font='600 23px system-ui';g.fillText(layout.name.toUpperCase()+'    /    '+(i<15?'GROUND':'UPPER'),x+31,z+32);
+        g.fillStyle='white';g.font='bold 46px system-ui';g.fillText('Classroom '+String.fromCharCode(65+i%15),x+29,z+82);
+      }
+      for(let i=0;i<4;i++){
+        const x=i%2*1024,z=600+Math.floor(i/2)*212;
+        const white=i%2,ink=white?'#214462':'#f6f3dc';
+        g.fillStyle=white?'#ecede6':'#24473d';g.fillRect(x,z,1024,212);
+        g.fillStyle=ink;g.font='600 34px system-ui';g.fillText(subjects[i],x+36,z+60);
+        g.font='26px system-ui';g.fillText(layout.name+'    /    Tutorial '+(i+1),x+36,z+113);
+        g.strokeStyle=ink;g.lineWidth=2;g.beginPath();
+        g.moveTo(x+450,z+24);g.lineTo(x+450,z+182);g.lineTo(x+998,z+182);g.stroke();
+        g.lineWidth=3;g.strokeStyle=white?'#9a402c':'#f1ca84';g.beginPath();
+        for(let j=0;j<529;j++){
+          const t=j/530,a=t*19;
+          const value=layout.furnishing==='computer'?[t,Math.log2(1+31*t)/5,t*t,t*Math.log2(1+31*t)/5]:
+            layout.furnishing==='robotics'?[t<.15?0:.8,1-Math.exp(-t*4),.5+.49*Math.exp(-t*2.4)*Math.cos(a),.48+.09*Math.sin(a*6)+.05*Math.sin(a*9)]:
+            [.5+.43*Math.sin(a),.5+.48*Math.cos(a)*Math.exp(-2*t),.5+.42*Math.cos(a),.5+.44*Math.sin(a*3)*Math.cos(a*.42)];
+          g.lineTo(x+453+j,z+175-142*value[i]);
+        }
+        g.stroke();
+      }
+    });
+    const printMat=new THREE.MeshBasicMaterial({map:atlas,toneMapped:false});
+    const underside=material('ceiling').clone();underside.side=THREE.BackSide;
+    for(const {rooms,level,outline} of court.floors){
+      const y=floorY+level*storey,accent=level?'blue':'green';
+      const wing=new THREE.Group(),batches=new Map();
+      const panels=[],uv=[],vertices=[],tileUV=[],colours=[];
+      group.add(wing);teachingGroups.push(wing);
+      const put=(key,x,h,z,w,dy,d,angle=0)=>{
+        if(!batches.has(key))batches.set(key,[]);
+        batches.get(key).push([x,y+h,z,w,dy,d,angle]);
+      };
+      function surface(poly){
+        const triangles=THREE.ShapeUtils.triangulateShape(poly.map(([x,z])=>new THREE.Vector2(x,z)),[]);
+        for(const triangle of triangles)for(const i of triangle.reverse()){
+          const [x,z]=poly[i];
+          vertices.push(x,y+.002,z);tileUV.push(x/.68,z/.68);
+          colours.push(.91,.93,.94);
+        }
+      }
+      function printed(at,v,h,width,height,x,z,w,d){
+        for(const [a,b] of [[0,0],[1,1],[1,0],[0,0],[0,1],[1,1]]){
+          const [u,t]=at((.5-a)*width,v);
+          panels.push(u,y+h+(.5-b)*height,t);
+          uv.push((x+3+a*(w-6))/2048,1-(z+3+b*(d-6))/1024);
+        }
+      }
+      surface(outline);
+      for(const s of solids){
+        if(s.kind!=='teaching'||s.low<y||s.low>=y+storey)continue;
+        const {a,b,len,low,high}=s,x=(a[0]+b[0])/2,z=(a[1]+b[1])/2;
+        const angle=Math.atan2(a[1]-b[1],b[0]-a[0]);
+        put('paint',x,(low+high)/2-y,z,len+.008,high-low,.14,angle);
+        if(low===y){
+          put('panel',x,.51,z,len,1.02,.149,angle);
+          put('granite',x,.08,z,len,.16,.164,angle);
+          put(accent,x,1.02,z,len,.045,.162,angle);
+        }
+      }
+      // Ceiling battens light every straight run and the angled approach.
+      const run=(a,b)=>{
+        const n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/3.6);
+        for(let i=0;i<n;i++){
+          const t=(i+.5)/n,x=a[0]*(1-t)+b[0]*t,z=a[1]*(1-t)+b[1]*t;
+          const angle=Math.atan2(a[1]-b[1],b[0]-a[0]);
+          put('steel',x,3.265,z,1.56,.08,.25,angle);
+          put('lamp',x,3.206,z,1.48,.05,.20,angle);
+        }
+      };
+      const middle=(outline[0][1]+outline.at(-1)[1])/2;
+      const spine=court.link?[[outline[0][0],middle],[-18,middle],[-25.5,18],[-25.5,50.8],[33,50.8]]:
+        [[outline[0][0],middle],[-20,middle],[-20,20.8],[-24.7,26],[-24.7,32.5],[-19.45,32.5],[-19.45,50.63],[23.3,50.63]];
+      for(let i=1;i<spine.length;i++)run(spine[i-1],spine[i]);
+      // Recessed, divided lights along the courtyard side of each gallery.
+      // The openings stop before the cross passages and classroom doors.
+      function galleryWindow(x,z,angle,width){
+        const c=Math.cos(angle),s=Math.sin(angle);
+        const pane=(key,u,v,h,w,depth,height)=>
+          put(key,x+c*u+s*v,h,z-s*u+c*v,w,height,depth,angle);
+        pane('glassLite',0,.086,1.96,width,.027,1.59);
+        for(const i of [-2,-1,0,1,2])pane('metal',width*i/4,.111,1.96,.043,.058,1.66);
+        for(const h of [1.15,2.32,2.76])pane('steel',0,.117,h,width+.065,.06,.045);
+        pane('granite',0,.134,1.104,width+.19,.154,.075);
+        for(const i of [-1,1])pane('rib',i*(width/2+.132),.105,1.66,.152,.112,3.31);
+      }
+      const span=court.link?6:3;
+      for(let i=-span;i<=span;i++)galleryWindow(i*2.85,49.6,0,2.36);
+      if(court.link){
+        for(let i=0;i<5;i++)galleryWindow(-24,35.14+2.95*i,-Math.PI/2,2.38);
+      }else{
+        for(let i=0;i<3;i++)galleryWindow(-18.5,13.46+2.69*i,-Math.PI/2,2.16);
+        galleryWindow(-18.1,34.70,-Math.PI/2,2.33);
+        if(!level)galleryWindow(-18.1,37.73,-Math.PI/2,2.33);
+      }
+      const bend=court.link?-25.5:-19.45;
+      const near=court.link?-20:-21.42;
+      const sign=(heading,detail,x,z,turn)=>{
+        put('metal',x,2.75,z,2.04,.59,.064,turn);
+        for(const k of [-1,1])put('steel',x+k*.83*Math.cos(turn),3.16,z-k*.83*Math.sin(turn),.026,.34,.026);
+        label(heading,detail,x+.035*Math.sin(turn),y+2.75,z+.035*Math.cos(turn),2,.54,turn,wing);
+      };
+      const range=court.link&&level?'D – O':'E – O';
+      if(!court.link)sign('← '+range,'Classrooms',near+.16,middle,Math.PI/2);
+      sign('← '+(court.link&&!level?'I':'H')+' – O','Rear classrooms',bend,court.link?51.84:51.5,Math.PI);
+      sign(level?'Stairs & lift →':'Campus exit →','Return to main hall',bend+1.95,court.link?50.8:50.63,Math.PI/2);
+      for(const [x,z] of outline.slice(1,-1))put('rib',x,1.65,z,.154,3.3,.154);
+      for(const r of rooms){
+        const {w,d,nx,nz,at,letter}=r;
+        const index=letter.charCodeAt(0)-65,code=index+level*15;
+        const turn=Math.atan2(nx,nz);
+        const item=(key,u,h,v,width,dy,depth)=>{
+          const [x,z]=at(u,v);put(key,x,h,z,width,dy,depth,turn);
+        };
+        function obstacle(u,v,width,depth,h){
+          const [x,z]=at(u,v);
+          const dx=(nx?depth:width)/2,dz=(nx?width:depth)/2;
+          solids.push({x0:x-dx,x1:x+dx,z0:z-dz,z1:z+dz,low:y,high:y+h});
+        }
+        surface([at(-w/2,0),at(w/2,0),at(w/2,d),at(-w/2,d)]);
+        printed(at,-.115,2.81,1.89,.46,code%5*408,Math.floor(code/5)*100,408,100);
+        for(const side of [-1,1]){
+          item(accent,side*.865,1.24,0,.087,2.48,.24);
+          item('metal',side*w*.24,3.23,d/2,.24,.08,d*.64);
+          item('lamp',side*w*.24,3.17,d/2,.18,.05,d*.62);
+        }
+        item(accent,0,2.47,0,1.82,.09,.24);
+        const topic=(index+level*2)%4,bw=Math.min(5.44,w-.64);
+        item('trim',0,1.81,d-.12,bw,1.47,.075);
+        printed(at,d-.16,1.81,bw-.10,1.36,topic%2*1024,600+Math.floor(topic/2)*212,1024,212);
+        item('metal',0,1.07,d-.18,bw,.04,.20);
+        item('paper',-.86,1.103,d-.2,.16,.03,.046);
+        // Leave cross aisles at the threshold and teaching wall.
+        const compact=d<4.6;
+        const rows=compact?2:Math.max(2,Math.floor((d-3.48)/1.19)+1);
+        const width=Math.min(2.91,(w-2.73)/2),seats=width>2.28?3:width>1.25?2:1;
+        for(let j=0;j<rows;j++)for(const sign of [-1,1]){
+          const u=sign*(width/2+.57),v=compact?1.69+j*1.075:1.79+j*1.19;
+          obstacle(u,v-.244,width,1.01,.91);
+          item('grain',u,.758,v,width,.061,.50);
+          item('trim',u,.57,v+.18,width-.14,.29,.04);
+          for(const end of [-1,1]){
+            const edge=u+end*(width/2-.066);
+            item('metal',edge,.37,v,.044,.74,.34);
+            item('metal',edge,.044,v,.083,.059,.48);
+          }
+          for(let k=0;k<seats;k++){
+            const seat=u+((k+.5)/seats-.5)*width;
+            item('birch',seat,.453,v-.54,.448,.056,.401);
+            item(accent,seat,.737,v-.737,.443,.326,.053);
+            for(const m of [-1,1])item('metal',seat+m*.174,.39,v-.711,.033,.78,.033);
+            item('metal',seat,.242,v-.51,.05,.427,.058);
+            item('metal',seat,.039,v-.51,.46,.053,.073);
+            if((code+k+j*2+sign)%5===0){
+              item(index%2?'burgundy':accent,seat,.799,v,.25,.019,.32);
+              item('paper',seat,.814,v,.232,.011,.30);
+              item('blue',seat+.155,.795,v,.016,.01,.162);
+            }
+          }
+        }
+        const u=-w*.32;
+        item('grain',u,.51,d-.76,.63,1.02,.45);
+        item(accent,u,1.04,d-.76,.71,.055,.535);
+        obstacle(u,d-.76,.67,.49,1.06);
+        // Glazed side windows, transoms, stone sill and a fan over the aisle.
+        const panes=Math.max(2,Math.floor(d/1.52)),pitch=(d-.72)/panes;
+        for(let i=0;i<panes;i++){
+          const v=.36+(i+.5)*pitch;
+          item('glassLite',w/2-.104,1.92,v,.039,1.54,pitch-.034);
+          for(const m of [-1,0,1])item('metal',w/2-.14,1.92,v+m*pitch*.495,.052,1.61,.036);
+          for(const h of [1.12,2.23,2.71])item('steel',w/2-.147,h,v,.07,.043,pitch);
+          item('granite',w/2-.167,1.091,v,.21,.056,pitch);
+        }
+        for(const v of d>7?[d*.31,d*.69]:[d*.5]){
+          item('metal',0,3.102,v,.041,.403,.041);
+          item('metal',0,2.878,v,.205,.116,.21);
+          for(let i=0;i<3;i++){
+            const a=i*Math.PI*2/3+.13*code;
+            const [x,z]=at(Math.cos(a)*.435,v-Math.sin(a)*.435);
+            put('ivory',x,2.85,z,.78,.037,.16,a+turn);
+          }
+        }
+      }
+      // A single tiled mesh and a single atlas draw per floor.
+      const mesh=(positions,coords,mat)=>{
+        const geo=new THREE.BufferGeometry();
+        geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+        geo.setAttribute('uv',new THREE.Float32BufferAttribute(coords,2));
+        const obj=new THREE.Mesh(geo,mat);wing.add(obj);return obj;
+      };
+      const tiles=mesh(vertices,tileUV,floorMat);
+      tiles.geometry.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
+      tiles.geometry.computeVertexNormals();
+      const ceiling=new THREE.Mesh(tiles.geometry,underside);
+      ceiling.position.y=storey-.14;wing.add(ceiling);
+      mesh(panels,uv,printMat);
+      const matrix=new THREE.Object3D();
+      for(const [key,list] of batches){
+        const batch=new THREE.InstancedMesh(box,material(key),list.length);
+        list.forEach(([x,h,z,w,dy,d,angle],i)=>{
+          matrix.position.set(x,h,z);matrix.rotation.y=angle;matrix.scale.set(w,dy,d);
+          matrix.updateMatrix();batch.setMatrixAt(i,matrix.matrix);
+        });
+        batch.receiveShadow=true;wing.add(batch);
+      }
+    }
+  }
+
   const roomZ=(partition+depth)/2;
   const railHeight=.91;
   if(type!=='library')for(const side of [-1,1]) {
-    for(const [start,end] of [[.25,partition-.18],[partition+.15,depth-.14]]){
+    const panels=court&&side>0?[[.25,4.20],[6.10,partition-.18]]:[[.25,partition-.18]];
+    for(const [start,end] of [...panels,[partition+.15,depth-.14]]){
       const x=side*(half-lining-.014)+(start>partition?labX:0);
       add(type==='auditorium'?'granite':'panel',x,floorY+railHeight/2,(start+end)/2,.027,railHeight,end-start);
       add('trim',x-side*.015,floorY+railHeight,(start+end)/2,.045,.047,end-start);
@@ -5707,7 +6379,7 @@ function buildInterior(layout) {
         }
       }
       for(const z of [3.23,5.15,7.07]){
-        if(z+.70>end-.18)continue;
+        if(z+.70>end-.18||court&&!level&&z===5.15)continue;
         add('panel',wallX,y+.49,z,.027,.97,1.87);
         if(level===0||layout.upperType!=='gym'){
           add(layout.furnishing==='computer'?'green':'steel',wallX-.028,y+1.99,z,.069,1.23,1.55);
@@ -6035,6 +6707,57 @@ function buildInterior(layout) {
       add('glassLite',x-side*.037,1.86,z,.027,1.17,1.15);
       add('metal',x-side*.053,1.86,z,.028,1.17,.038);
       add('steel',x-side*.08,1.20,z,.155,.041,1.27);
+    }
+  } else if(type==='common'){
+    const {furnishing:use}=layout;
+    const y=floorY,medical=use==='medical',study=use==='reading'||use==='drawing';
+    const tone=medical?'labBlue':use==='lounge'?'burgundy':'green';
+    const info=medical?'Reception':use==='drawing'?'Project review':study?'Study area':use==='guest'?'Guest desk':'Notices';
+    // The accessible public areas stop at the rear wall. No dwelling or
+    // treatment area is inferred from a photograph of the entrance.
+    const boardWidth=Math.min(3.38,half*1.46);
+    add('grain',0,y+1.85,depth-.072,boardWidth,1.20,.09);
+    add(tone,0,y+1.85,depth-.123,boardWidth-.095,1.11,.023);
+    label(info,layout.name,0,y+2.05,depth-.15,boardWidth-.22,.54,Math.PI);
+    for(let j=-2;j<=2;j++){
+      add(j%2?'ivory':'paper',j*boardWidth*.152,y+1.53,depth-.145,.222,.315,.02);
+      for(let k=0;k<4;k++)add('panel',j*boardWidth*.152,y+1.62-k*.046,depth-.16,.14,.009,.009);
+    }
+    if(medical||use==='guest'){
+      solid('grain',0,y,depth-.97,half*1.27,1.02,.70);
+      add('granite',0,y+1.05,depth-.97,half*1.27+.085,.07,.77);
+      add('graphite',-.52,y+1.24,depth-.98,.52,.3,.036);
+      add('steel',-.52,y+1.105,depth-.98,.23,.05,.20);
+      add('paper',.45,y+1.1,depth-1.14,.33,.03,.24);
+    }
+    for(const sign of [-1,1]){
+      const end=depth-(medical||use==='guest'?2.08:.37);
+      const count=Math.max(1,Math.floor((end-partition-1)/1.45));
+      const bay=(end-partition-.89)/count;
+      for(let j=0;j<count;j++){
+        const z=partition+.89+(j+.5)*bay;
+        const x=sign*(half-.12);
+        add('glassLite',x,y+1.90,z,.042,1.36,bay-.20);
+        for(const h of [1.21,2.16,2.59])add('steel',x-sign*.03,y+h,z,.067,.035,bay-.16);
+        for(const k of [-1,0,1])add('metal',x-sign*.042,y+1.90,z+k*(bay-.20)*.49,.06,1.41,.026);
+        add('ivory',x-sign*.074,y+1.18,z,.23,.053,bay-.13);
+        if(study){
+          const width=Math.min(1.39,half-1.02),u=sign*(half-.32-width/2);
+          table(u,z+.21,y,width,.59,false);
+          add('paper',u,y+.79,z+.19,width*.57,.016,.36);
+          add(tone,u+sign*width*.35,y+.794,z+.16,.014,.022,.21);
+          readingChair(u,y,z-.38,-1);
+          solids.push({x0:u-.23,x1:u+.23,z0:z-.60,z1:z-.16,low:y,high:y+.89});
+        }else{
+          const u=sign*(half-.54);
+          solid(tone,u,y+.34,z,.71,.14,bay-.08);
+          add(tone,u+sign*.27,y+.71,z,.13,.49,bay-.09);
+          for(const k of [-1,1]){
+            add('steel',u,y+.20,z+k*(bay/2-.145),.47,.40,.055);
+            add('grain',u,y+.59,z+k*(bay/2-.065),.69,.07,.072);
+          }
+        }
+      }
     }
   } else if(type==='residence'){
     const saraswati=layout.furnishing==='saraswati';
@@ -6659,7 +7382,9 @@ function buildInterior(layout) {
       // Keep the door axis clear through to the chalkboard. Pull the
       // right drafting position away from the CAD keyboard behind it.
       for(const x of [-3.28,-.82,2.27]){
-        const dz=upperPartition+1.51;
+        // Leave a full accessible strip behind the stools. The last
+        // drafting position shares its aisle with the CAD workstation.
+        const dz=upperPartition+(x<0?1.71:1.51);
         solids.push({x0:x-.83,x1:x+.83,z0:dz-.46,z1:dz+.46,low:y,high:y+1.00});
         const board=new THREE.Group();
         board.position.set(x,y+.91,dz);board.rotation.x=-.19;group.add(board);
@@ -6804,9 +7529,17 @@ function buildInterior(layout) {
   }
   label(layout.room,'Illustrative interior',roomDoor,floorY+2.74,partition-.127,Math.min(2.18,half),.58,Math.PI);
   if(layout.previewOnly)label('Preview entrance','Return via Exit tour',0,2.84,.247,2.15,.52,0);
-  else label('Campus','Outside',0,2.84,.247,1.85,.52,0);
-  if(layout.id!==LIBRARY_ID&&!hasReferencePortal(layout.id))label(layout.name,'Walkable preview',0,3.24,layout.gate.main?-2.22:-1.22,Math.min(3.45,half*1.52),.71,Math.PI);
-  if(!layout.hasLift)label('Illustrative interior','Sample layout',half-.22,2.21,1.85,1.92,.64,-Math.PI/2);
+  else {
+    label('EXIT','Campus',-.55,2.84,.252,1.18,.39);
+    add('metal',.56,2.76,-.42,1.22,.40,.13);
+    label('ENTRY',layout.name,.56,2.76,-.49,1.18,.36,Math.PI);
+    // The two leaves remain reversible. The inlaid chevrons mark which
+    // side to take without putting a post across the existing centreline.
+    for(const side of [-1,1])for(let i=0;i<6;i++)for(const sign of [-1,1])
+      add(side>0?'green':'blue',side*.54+sign*i*.03,floorY+.01,1.47-side*i*.034,.054,.007,.047);
+  }
+  if(layout.id!==LIBRARY_ID&&!hasReferencePortal(layout.id)&&layout.id!==15484610&&layout.id!==952398107)label(layout.name,'Walkable preview',0,3.24,layout.gate.main?-2.22:-1.22,Math.min(3.45,half*1.52),.71,Math.PI);
+  if(!layout.hasLift&&type!=='common')label('Illustrative interior','Sample layout',half-.22,2.21,1.85,1.92,.64,-Math.PI/2);
   for(const y of upper?[floorY,floorY+storey]:[floorY]){
     const offsetX=y>1?0:labX;
     // Frame the fitted teaching and studio rooms with high glazing,
@@ -6818,6 +7551,7 @@ function buildInterior(layout) {
       const windowSides=layout.furnishing==='electronics'&&y<1?[-1,1]:[-1];
       for(const wallSide of windowSides)for(let i=0;i<count;i++){
         const z=sz+gap*(i+.5),x=offsetX+wallSide*(half-lining+.025);
+        if(court&&y>1&&wallSide<0&&z+gap/2>stair.z1&&z-gap/2<10.15)continue;
         const inset=offset=>x-wallSide*offset;
         add('glassLite',inset(.041),y+1.945,z,.044,1.46,gap-.059);
         for(const side of [-1,1]){
@@ -6876,6 +7610,8 @@ function buildInterior(layout) {
   add('brass',-doorHalf-.052,doorTop/2,-.21,.105,doorTop,.23);
   add('brass',doorHalf+.052,doorTop/2,-.21,.105,doorTop,.23);
   add('brass',0,doorTop-.04,-.21,doorHalf*2,.088,.23);
+  if(!layout.plinth&&layout.id!==LIBRARY_ID&&!hasReferencePortal(layout.id))
+    add('granite',0,.04,-1.04,doorHalf*2+.12,.08,1.46);
   const doors=[];
   const glass=new THREE.MeshPhysicalMaterial({color:0x4f6868,transparent:true,opacity:court?.15:.46,roughness:.24,metalness:.08,depthWrite:false});
   const frame=material(court?'steel':'metal');
@@ -6901,7 +7637,7 @@ function buildInterior(layout) {
     if(court&&(key==='paint'||key==='ceiling'||key==='metal'||key==='tile')){
       const shade=new THREE.Color();
       list.forEach(([x,y,z],i)=>{
-        const dim=y<storey&&z<court.end&&!(x>2&&z>partition&&z<depth);
+        const dim=y<storey&&z<court.end&&Math.abs(x)<=half&&!(x>2&&z>partition&&z<depth);
         const light=dim?.52+.42*Math.exp((z-court.end)/2):1;
         batch.setColorAt(i,shade.setRGB(light,light,light));
       });
@@ -6976,7 +7712,7 @@ function buildInterior(layout) {
   const routeGeometry=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);
   const routeLine=new THREE.InstancedMesh(routeGeometry,routeMaterial,court?480:160);
   routeLine.count=0;routeLine.frustumCulled=false;group.add(routeLine);
-  return {group,doors,solids:Object.freeze(solids.map(Object.freeze)),light,routeLine,floorPlans,
+  return {group,doors,taskLight,teachingGroups,solids:Object.freeze(solids.map(Object.freeze)),light,routeLine,floorPlans,
     glass:materials.get('glassLite'),openness:0,target:0,lastSeen:0};
 }
 
@@ -7052,7 +7788,12 @@ function reachableEntrance({layout,point:[x,z],distance}){
 function jumpToEntrance(id) {
   const l=indoorLayouts.get(Number(id));
   if(!l)return;
-  if(l.id===LIBRARY_ID||l.previewOnly||l.type==='residence'){
+  if(l.id===15484610&&designSlope){
+    const [x,y]=designSlope.world(-3.6,-2.10);
+    jump(()=>setWalk(true,x,y,Math.atan2(designSlope.ux,designSlope.uy)*180/Math.PI),true);
+    return;
+  }
+  if(l.id===LIBRARY_ID||l.previewOnly||l.type==='residence'||l.type==='common'){
     const name=l.previewOnly?destinations.find(n=>n.startsWith('Central Workshop (')):NAMED.find(([,f])=>f.id===l.id)?.[0]??l.name;
     jump(()=>goTo(name),true);
     return;
@@ -7095,7 +7836,7 @@ function jumpInside(id) {
     setWalk(true,...layout.world(0,-7),0);
     const [x,y]=layout.world(...pose.position);
     const [tx,ty]=layout.world(...pose.target);
-    footHeight=pose.floor+(layout.id===LIBRARY_ID?libraryApproach.rise:0);
+    footHeight=pose.floor+(layout.id===LIBRARY_ID?libraryApproach.rise:(layout?.plinth||0));
     C.position.set(x,footHeight+EYE,-y);
     yaw=-Math.atan2(tx-x,ty-y);
     pitch=pose.pitch;
@@ -7129,7 +7870,7 @@ function walkPosition(x,y,allowGhost=false) {
     const [u,v]=l.local(currentX,currentY);
     return l.id===LIBRARY_ID
       ? Math.abs(u)<libraryApproach.outer+.5 && v<.55 && v>libraryApproach.bottom-.55
-      : Math.abs(u)<2 && v<.36 && v>-1.5;
+      : (Math.abs(u)<2||l.court&&Math.abs(u-l.court.exitX)<1.32) && v<.36 && v>-1.5;
   });
   const outdoors=()=>allowGhost||footHeight>1.5||openGround(x,y);
   if(!nearby) {
@@ -7140,8 +7881,13 @@ function walkPosition(x,y,allowGhost=false) {
   }
   const [u,v]=nearby.local(x,y);
   if(nearby.previewOnly&&v<.29)return false;
-  const raised=nearby.id===LIBRARY_ID?libraryApproach.rise:0;
-  if(raised&&!activeInterior&&(v<-.49||footHeight<raised-.26||Math.abs(u)>InteriorLayout.doorHalf)){
+  const raised=nearby.id===LIBRARY_ID?libraryApproach.rise:(nearby?.plinth||0);
+  if(nearby.plinth&&!activeInterior&&v<-.46){
+    const next=approachSurface(x,y,footHeight);
+    if(!outdoors()||Math.abs(next-footHeight)>.245)return false;
+    footHeight=next;return true;
+  }
+  if(nearby.id===LIBRARY_ID&&!activeInterior&&(v<-.49||footHeight<raised-.26||Math.abs(u)>InteriorLayout.doorHalf)){
     const a=libraryApproach,side=Math.abs(u);
     if(footHeight>raised-.26){
       // The folding-screen returns bound the landing on either side of
@@ -7156,16 +7902,17 @@ function walkPosition(x,y,allowGhost=false) {
     if(Math.abs(next-footHeight)>.245||(!outdoors()&&next<raised-.3))return false;
     footHeight=next;return true;
   }
-  if((v<-.72||v<-.36&&Math.abs(u)>InteriorLayout.doorHalf-.24)&&!activeInterior) {
+  const side=nearby.court&&Math.abs(u-nearby.court.exitX)<.84-InteriorLayout.radius;
+  if((v<-.72||v<-.36&&!side&&Math.abs(u)>InteriorLayout.doorHalf-.24)&&!activeInterior) {
     if(!outdoors())return false;
-    footHeight=Math.abs(u)<InteriorLayout.doorHalf ? InteriorLayout.altitude(nearby,u,v,0):0;
+    footHeight=side||Math.abs(u)<InteriorLayout.doorHalf ? InteriorLayout.altitude(nearby,u,v,0):0;
     return true;
   }
   const scene=nearby.scene;
   if(!scene||(!nearby.court&&Math.abs(u)>=nearby.half))return false;
   const yNext=InteriorLayout.step(nearby,u,v,footHeight-raised,scene.openness,scene.solids);
   if(yNext===null)return false;
-  footHeight=raised+yNext;
+  footHeight=raised+(nearby.plinth&&v<0?InteriorLayout.floorY:yNext);
   if(v>=.24 && !activeInterior){
     activateInterior(nearby);
   }
@@ -7185,7 +7932,7 @@ function releaseInterior(scene) {
   materials.forEach(x=>x.dispose());textures.forEach(x=>x.dispose());
 }
 
-function indoorFoot(){return footHeight-(activeInterior?.id===LIBRARY_ID?libraryApproach.rise:0)}
+function indoorFoot(){return footHeight-(activeInterior?.id===LIBRARY_ID?libraryApproach.rise:(activeInterior?.plinth||0))}
 function indoorLevel(){return indoorFoot()>InteriorLayout.floorY+InteriorLayout.storey-.25?1:0}
 
 let closureGeo=null,closureMat=null;
@@ -7195,13 +7942,20 @@ function ensurePortalClosure(layout) {
     closureGeo=new THREE.BoxGeometry(InteriorLayout.doorHalf*2+.16,InteriorLayout.doorTop,.08);
     closureMat=new THREE.MeshStandardMaterial({color:0x2b3e42,roughness:.22,metalness:.25});
   }
-  const raised=layout.id===LIBRARY_ID?libraryApproach.rise:0;
+  const raised=layout.id===LIBRARY_ID?libraryApproach.rise:(layout?.plinth||0);
   const [wx,wz]=layout.world(0,-.24);
   const mesh=new THREE.Mesh(closureGeo,closureMat);
   mesh.position.set(wx,raised+InteriorLayout.doorTop/2,-wz);
   mesh.rotation.y=Math.atan2(layout.nx,layout.ny);
   S.add(mesh);
-  layout.closure=mesh;
+  if(layout.court){
+    const side=new THREE.Mesh(closureGeo,closureMat);
+    side.scale.x=.69;
+    const [sx,sy]=layout.world(layout.court.exitX,-.24);
+    side.position.set(sx,mesh.position.y,-sy);side.rotation.copy(mesh.rotation);
+    const pair=new THREE.Group();S.remove(mesh);pair.add(mesh,side);S.add(pair);
+    layout.closure=pair;
+  }else layout.closure=mesh;
 }
 
 function updateInteriors(dt,seconds) {
@@ -7228,6 +7982,8 @@ function updateInteriors(dt,seconds) {
     if(!AR&&seconds-scene.lastSeen>16&&activeInterior!==layout) {
       releaseInterior(scene);delete layout.scene;if(layout.closure)layout.closure.visible=true;continue;
     }
+    if(layout.court)for(const [i,wing] of scene.teachingGroups.entries())
+      wing.visible=enabled&&activeInterior===layout&&i===indoorLevel();
     if(!enabled){
       scene.group.visible=!AR&&!layout.previewOnly&&d<42;scene.light.visible=false;
       scene.openness=0;for(const {leaf} of scene.doors)leaf.rotation.y=0;
@@ -7238,7 +7994,7 @@ function updateInteriors(dt,seconds) {
     if(layout.closure)layout.closure.visible=!AR&&!scene.group.visible;
     scene.light.visible=scene.group.visible&&activeInterior===layout;
     if(scene.glass&&scene.group.visible)scene.glass.emissiveIntensity=.04+.27*hemi.intensity;
-    const raised=layout.id===LIBRARY_ID?libraryApproach.rise:0;
+    const raised=layout.id===LIBRARY_ID?libraryApproach.rise:(layout?.plinth||0);
     const approaching=Math.abs(u)<2.35&&v>-3.05&&v<2.05&&footHeight>=raised-.22&&footHeight<raised+1;
     scene.target=!layout.previewOnly&&(layout.court||approaching)?1:0;
     const dOpen=(scene.target-scene.openness)*Math.min(1,dt*7.2);
@@ -7262,10 +8018,19 @@ function updateInteriors(dt,seconds) {
   const lights=activeInterior.scene.light;
   lights.position.y=stair?THREE.MathUtils.clamp(indoorFoot()-InteriorLayout.floorY,0,InteriorLayout.storey):0;
   const [x,z]=activeInterior.local(C.position.x,-C.position.z);
+  const wing=activeInterior.court;
+  const classroom=wing&&(level?wing.upperClasses:wing.classes).find(r=>x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1);
+  if(wing){
+    const lamp=activeInterior.scene.taskLight;
+    const hall=z>wing.far||x< -activeInterior.half;
+    const tx=classroom?(classroom.x0+classroom.x1)/2:hall?x:level?.25:wing.lab+.25;
+    const tz=classroom?(classroom.z0+classroom.z1)/2:hall?z:(activeInterior.partition+activeInterior.depth)/2;
+    lamp.position.lerp(new THREE.Vector3(tx,3.04,tz),motionSetting.checked?1:1-Math.exp(-dt*7));
+  }
   const climbing=stair&&x>=stair.x0&&x<=stair.x1&&z>=stair.z0&&z<stair.z1;
   const nearLift=atLift(activeInterior,x,z,level);
   const location=document.getElementById('indoor-where');
-  const title=activeInterior.name+' · '+(climbing?'Stairs':level?'Upper floor':'Ground floor');
+  const title=activeInterior.name+' · '+(classroom?'Classroom '+classroom.letter:climbing?'Stairs':level?'Upper floor':'Ground floor');
   if(location.textContent!==title)location.textContent=title;
   // Walking another 90 cm takes only half a second. Keep confirmation
   // readable while entering the room, but never across a floor change.
@@ -7371,11 +8136,13 @@ function drawIndoorRoute(layout,points,level) {
 
 function floorPlanTransform(layout,size,level=0){
   const [left,right,back]=InteriorLayout.bounds(layout,level);
-  const scale=(size*.78)/Math.max(right-left,back+1);
+  const mini=layout.court&&size<=200;
+  const scale=(size*(mini?.66:.78))/Math.max(right-left,back+1);
+  const base=size*(mini?.8:.89);
   // Looking into a portal, +z is ahead and +x is the viewer's left.
   return {
-    scale,px:x=>size/2-x*scale,py:z=>size*.89-z*scale,
-    fromCanvas:(x,y)=>[(size/2-x)/scale,(size*.89-y)/scale]
+    scale,px:x=>size/2-x*scale,py:z=>base-z*scale,
+    fromCanvas:(x,y)=>[(size/2-x)/scale,(base-y)/scale]
   };
 }
 function drawFloorPlan(ctx,size,level) {
@@ -7400,20 +8167,47 @@ function drawFloorPlan(ctx,size,level) {
       ctx.fillStyle='#efe6d1';rect(-1.38,1.38,l.court.end,l.court.far);
       rect(-7,7,l.court.end+8.72,l.court.end+9.85);
       ctx.fillStyle='#183c36';rect(-l.half,-1.8,l.partition,l.depth);
+      const {classes,left,hallEnd}=l.court;
+      ctx.fillStyle='#efe6d1';
+      rect(left,-1.8,l.partition,hallEnd);
+      rect(left,classes[1].x0,0,l.partition);
+    }
+    if(l.court){
+      const plan=l.court.floors[level];
+      ctx.fillStyle='#efe6d1';ctx.beginPath();
+      for(const [x,z] of plan.outline)ctx.lineTo(px(x),py(z));
+      ctx.closePath();ctx.fill();
+      for(const r of level?l.court.upperClasses:l.court.classes){
+        ctx.fillStyle=level?'#cadbe5':'#d9e3cd';
+        rect(r.x0,r.x1,r.z0,r.z1);
+      }
     }
     for(const o of l.scene.solids){
-      if(o.low>floor+1.80||o.high<floor+.14)continue;
+      if(o.low>floor+1.80||o.high<floor+.14||level&&o.kind==='court')continue;
       ctx.fillStyle=o.high-o.low>2.1?'#4b6157':'#b3a48b';
-      rect(o.x0,o.x1,o.z0,o.z1);
+      if(o.kind==='teaching'){
+        ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=Math.max(1,.14*scale);
+        ctx.beginPath();ctx.moveTo(px(o.a[0]),py(o.a[1]));ctx.lineTo(px(o.b[0]),py(o.b[1]));ctx.stroke();
+      }else rect(o.x0,o.x1,o.z0,o.z1);
     }
-    if(l.court&&!level&&size>=400){
-      ctx.textAlign='center';ctx.fillStyle='#274739';ctx.font='600 13px system-ui';
-      ctx.fillText('Courtyard',px(0),py(l.court.end+14.5));
-      ctx.fillText('Lab',px(l.court.lab),py(l.partition+1.96));
+    if(l.court&&size>=400){
+      const k=size/420;
+      ctx.textAlign='center';ctx.fillStyle='#274739';ctx.font='600 '+10*k+'px system-ui';
+      if(!level){
+        ctx.fillText('Courtyard',px(0),py(l.court.end+14.5));
+        ctx.fillText('Lab',px(l.court.lab),py(l.partition+1.96));
+      }
+      ctx.font='bold '+13*k+'px system-ui';
+      for(const r of level?l.court.upperClasses:l.court.classes){
+        const cx=px((r.x0+r.x1)/2),cy=py((r.z0+r.z1)/2);
+        ctx.fillStyle=level?'#244565':'#254e47';ctx.fillRect(cx-9*k,cy-9*k,18*k,18*k);
+        ctx.fillStyle='#fff';ctx.fillText(r.letter,cx,cy+4*k);
+      }
+      if(!level)ctx.fillText('Exit',px(l.court.exitX),py(-2.84));
     }
     if(l.hasLift&&l.upper){
       const [,z]=liftLanding(l);
-      ctx.fillStyle='#eff6f1';ctx.font='600 '+size*.04+'px system-ui';
+      ctx.fillStyle='#eff6f1';ctx.font='600 '+size*(l.court?.019:.04)+'px system-ui';
       ctx.textAlign='right';ctx.fillText('Lift',px(l.half)-size*.018,py(z)+size*.014,px(l.half)-size*.035);
     }
     if(l.stair) {
@@ -7426,19 +8220,19 @@ function drawFloorPlan(ctx,size,level) {
           ctx.beginPath();ctx.moveTo(px(x0),y);ctx.lineTo(px(x1),y);ctx.stroke();
         }
       }
-      ctx.fillStyle='#fff';ctx.font='bold '+size*.07+'px system-ui';ctx.textAlign='center';
+      ctx.fillStyle='#fff';ctx.font='bold '+size*(l.court?.032:.07)+'px system-ui';ctx.textAlign='center';
       ctx.fillText(level?'↓':'↑',px((x0+x1)/2),py((z0+z1)/2));
     }
     ctx.font='600 '+size*.047+'px system-ui';ctx.textAlign='center';ctx.fillStyle='#f5f4e9';
-    ctx.fillText(level&&l.recreation?'Table tennis and gym':level?l.upperRoom:l.room,px(0),size*.073,size*.92);
-    if(level&&l.recreation){
+    ctx.fillText(l.court?size<=200?l.name+'  ·  A – O':l.name+'  ·  Classrooms A – O':level?l.upperRoom:l.room,px(0),size<=200&&l.court?size*.134:size*.073,size*.92);
+    if(level&&l.recreation&&!l.court){
       const {side,front}=l.recreation,x=px((side+l.half)/2),width=(l.half-side)*scale-.025*size;
       ctx.fillStyle='#193f36';ctx.font='600 '+size*.038+'px system-ui';
       ctx.fillText('Table Tennis',x,py(front+.39),width);
       ctx.fillText('Gym',x,py(l.upperPartition-.78),width);
     }
     ctx.font='600 '+size*.05+'px system-ui';ctx.fillStyle='#ddece4';
-    ctx.fillText(level?'UPPER FLOOR':l.previewOnly?'PREVIEW ENTRANCE':'CAMPUS ENTRANCE',px(0),size*.966);
+    ctx.fillText(level?'UPPER FLOOR':l.previewOnly?'PREVIEW ENTRANCE':l.court?'GROUND FLOOR':'CAMPUS ENTRANCE',px(0),size<=200&&l.court?size*.89:size*.966);
     if(size>=400){
       ctx.font='12px system-ui';
       ctx.textAlign='left';
@@ -7496,7 +8290,9 @@ roomSelect.onchange=()=>{
 };
 document.getElementById('show-floor').onclick=()=>{
   shownFloor=indoorLevel();floorSelect.value=String(shownFloor);
-  document.getElementById('plan-hint').textContent='Tap a clear aisle, or focus the plan and use the arrow keys and Enter to select a point.';
+  document.getElementById('plan-hint').textContent=activeInterior.court?
+    'Choose a floor, then tap A–O for classroom directions or mark a clear aisle.':
+    'Tap a clear aisle, or focus the plan and use the arrow keys and Enter to select a point.';
   stopMotion();
   const dialog=document.getElementById('floor-dialog');
   if(!dialog.open)dialog.showModal();
@@ -7504,7 +8300,9 @@ document.getElementById('show-floor').onclick=()=>{
 };
 floorSelect.onchange=()=>{
   shownFloor=Number(floorSelect.value);floorCursor.reset();
-  document.getElementById('plan-hint').textContent='Tap a clear aisle, or use the arrow keys and Enter on the plan.';
+  document.getElementById('plan-hint').textContent=activeInterior.court?
+    'Tap A–O for classroom directions or mark a clear aisle.':
+    'Tap a clear aisle, or use the arrow keys and Enter on the plan.';
 };
 const floorCursor=mapKeyboard(planCanvas,'floor',chooseOnPlan,()=>{
   const l=activeInterior;
@@ -7520,7 +8318,18 @@ planCanvas.addEventListener('click',event=>{
 function chooseOnPlan(cx,cy){
   const layout=activeInterior;
   if(!layout)return;
-  const target=floorPlanTransform(layout,planCanvas.width,shownFloor).fromCanvas(cx,cy);
+  const {px,py,fromCanvas}=floorPlanTransform(layout,planCanvas.width,shownFloor);
+  if(layout.court){
+    const hit=(x,z)=>Math.abs(px(x)-cx)<14&&Math.abs(py(z)-cy)<14;
+    const room=(shownFloor?layout.court.upperClasses:layout.court.classes).find(r=>hit((r.x0+r.x1)/2,(r.z0+r.z1)/2));
+    const key=room?.key||(!shownFloor&&hit(layout.court.exitX,-2.84)?'sideExit':null);
+    if(key){
+      roomSelect.value=key;setRoomGuide(key);
+      document.getElementById('floor-dialog').close();
+      return;
+    }
+  }
+  const target=fromCanvas(cx,cy);
   const [x,z]=target,hint=document.getElementById('plan-hint');
   const from=layout.local(C.position.x,-C.position.z),current=indoorLevel();
   const floor=InteriorLayout.floorY+shownFloor*InteriorLayout.storey;
@@ -7570,7 +8379,7 @@ function rideLift(){
   const message=document.getElementById('room-cue');
   if(!atLift(l,x,z,current)){message.textContent='Walk to the lift doors to use the lift.';return}
   const nextLevel=1-current,landing=liftLanding(l);
-  const raised=l.id===LIBRARY_ID?libraryApproach.rise:0;
+  const raised=l.id===LIBRARY_ID?libraryApproach.rise:(l?.plinth||0);
   if(InteriorLayout.step(l,...landing,InteriorLayout.floorY+nextLevel*InteriorLayout.storey,
     true,l.scene.solids)===null){message.textContent='The other lift landing is blocked. Use the stairs.';return}
   stopMotion();
@@ -7843,10 +8652,20 @@ function buildWorkshopShell(feature){
   const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
   if(inPoly(mx+nx*.18,my+ny*.18,[ring])){nx=-nx;ny=-ny}
   trim(canopy,mx+nx*.09,h-.075,-my-ny*.09,len,.15,.25,angle);
-  trim(canopy,mx+nx*.035,.46,-my-ny*.035,len,.91,.10,angle);
+  const entry=indoorLayouts.get(feature.id);
+  const doorway=entry&&Math.hypot(...entry.local(mx,my))<.12;
+  if(doorway){
+   const span=len/2-1.42;
+   for(const side of [-1,1]){
+    const shift=side*(1.42+span/2);
+    trim(canopy,mx+ux*shift+nx*.035,.46,-my-uy*shift-ny*.035,span,.91,.10,angle);
+   }
+   trim(canopy,mx+nx*.72,3.55,-my-ny*.72,4,.14,1.65,angle);
+  }else trim(canopy,mx+nx*.035,.46,-my-ny*.035,len,.91,.10,angle);
   const count=Math.max(1,Math.round(len/4.3)),bay=len/count;
   for(let k=0;k<count;k++){
    const offset=(k+.5)*bay-len/2,x=mx+offset*ux,y=my+offset*uy;
+   if(doorway&&Math.abs(offset)<1.42+bay*.39)continue;
    trim(windowMat,x+nx*.049,h*.71,-y-ny*.049,bay*.74,.92,.076,angle);
    trim(canopy,x+nx*.077,h*.71-.471,-y-ny*.077,bay*.78,.065,.17,angle);
    for(let j=-1;j<=1;j++){
@@ -8157,7 +8976,8 @@ for(const s of surfacePolys){
   const k=i+','+j;if(!surfaceGrid.has(k))surfaceGrid.set(k,[]);surfaceGrid.get(k).push(s);
  }
 }
-for(const seg of lanes){
+for(const seg of lanes)indexLane(seg);
+function indexLane(seg){
  const [a,b,half]=seg;
  for(let i=Math.floor((Math.min(a[0],b[0])-half)/32);i<=Math.floor((Math.max(a[0],b[0])+half)/32);i++)
  for(let j=Math.floor((Math.min(a[1],b[1])-half)/32);j<=Math.floor((Math.max(a[1],b[1])+half)/32);j++){
@@ -8870,6 +9690,35 @@ function recolour(){let n=0;const W=cv.width,Hh=cv.height,img=g2.getImageData(0,
  recoloured=n}
 
 // ---------- sun, sky and night (December path at 28.6°N, noon elevation ~38°)
+// Register the existing scene first so new paving doesn't reseed the
+// campus trees, lamps or benches. The added routes avoid their real positions.
+{
+ const asphalt=[],walks=[],edging=[];
+ function section(a,b,half,y){
+  const seg=[a,b,half,y];lanes.push(seg);indexLane(seg);
+ }
+ for(const [,width,line] of campusLinks){
+  const drive=width>=3;
+  (drive?asphalt:walks).push([line,width]);
+  for(let j=1;j<line.length;j++)section(line[j-1],line[j],width/2,drive?.06:.081);
+ }
+ for(const {center:[x,y],r,angle} of campusBays){
+  const arc=(radius,start,end,n)=>Array.from({length:n+1},(_,i)=>{
+   const a=angle+start+(end-start)*i/n;
+   return [x+radius*Math.cos(a),y+radius*Math.sin(a)];
+  });
+  asphalt.push([arc(r*.49,0,Math.PI*2,36),r*1.02]);
+  section([x,y],[x,y],r,.06);
+  const offset=Math.asin(Math.min(.99,2.16/r));
+  // Open at the road throat and walking approaches. Flush stone margins
+  // stay below the path and never introduce an invisible collision.
+  for(const sign of [-1,1])edging.push([arc(r-.11,sign*offset,sign*2.31,10),.19]);
+ }
+ drawRibbonLayer(asphalt,.06,roadM,1,1,true);
+ drawRibbonLayer(walks,.081,paveM,2,2,true);
+ const rim=new THREE.Mesh(ribbons(edging,.073,true),new THREE.MeshStandardMaterial({color:0xcdbea7,roughness:.93}));
+ rim.receiveShadow=true;S.add(rim);
+}
 const sl=document.getElementById('sun'),hv=document.getElementById('hv'),sunDir=new THREE.Vector3();
 const sunRight=new THREE.Vector3(),sunUp=new THREE.Vector3();
 const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
@@ -9326,8 +10175,9 @@ function goTo(name){
   pitch=Math.atan2(4.65,range);return;
  }
  const fitted=indoorLayouts.get(e[1].id);
- if(fitted&&!fitted.previewOnly){
-  if(fitted.type==='residence'){
+ const doorEdge=RINGS(e[1])[0].map(P);
+ if(fitted&&!fitted.previewOnly&&doorEdge.slice(1).some((b,i)=>distanceToSection(fitted.world(0,0),doorEdge[i],b)<.5)){
+  if(fitted.type==='residence'||fitted.type==='common'){
    const entrance=fitted.world(0,-1.4);
    for(const setback of [12,9,6,3,1.4]){
     const preview=fitted.world(0,-setback);
@@ -9379,6 +10229,10 @@ const mmX=x=>(x-MM.x0)*MM.s,mmY=y=>200-(y-MM.y0)*MM.s,base=document.createElemen
 {const g=base.getContext('2d');g.fillStyle='#dfe8d2';g.fillRect(0,0,200,200);const poly=(rs,fill)=>{g.beginPath();for(const r of rs)r.forEach((p,i)=>{const[x,y]=P(p);i?g.lineTo(mmX(x),mmY(y)):g.moveTo(mmX(x),mmY(y))});g.fillStyle=fill;g.fill('evenodd')};
  for(const f of GROUND.features)if(f.geometry.type==='Polygon')poly(f.geometry.coordinates,f.properties.k==='water'?'#7fb3d5':f.properties.k==='parking'?'#c9c9c9':'#b9d59a');
  g.lineCap='round';for(const f of GROUND.features)if(f.geometry.type==='LineString'){g.beginPath();f.geometry.coordinates.forEach((p,i)=>{const[x,y]=P(p);i?g.lineTo(mmX(x),mmY(y)):g.moveTo(mmX(x),mmY(y))});g.strokeStyle=f.properties.k==='road'?'#ffffff':'#e9e4d6';g.lineWidth=f.properties.k==='road'?2:1;g.stroke()}
+ for(const [,w,line] of campusLinks){
+  g.beginPath();line.forEach(([x,y],i)=>i?g.lineTo(mmX(x),mmY(y)):g.moveTo(mmX(x),mmY(y)));
+  g.strokeStyle=w>=3?'#fff':'#e9e4d6';g.lineWidth=w>=3?2:1;g.stroke();
+ }
  for(const f of CTX.features)poly(RINGS(f),'#b5b0a8');for(const f of D.features)poly(RINGS(f),NOTBRICK.test(f.properties.building)?'#9a948a':'#9a5840');
  const [a,b]=adminOrigin,[u,v]=adminExit;
  g.beginPath();g.moveTo(mmX(a),mmY(b));g.lineTo(mmX(u),mmY(v));g.strokeStyle='#fff';g.lineWidth=2;g.stroke()}
@@ -9483,6 +10337,42 @@ function nearestNodes(point,limit,avoidSteps){
  if(front!=null&&rear!=null&&!crossesObstacle(adminOrigin,adminExit)){
   const threshold=GN.push(adminOrigin)-1;ADJ.push([]);
   connect(front,threshold,true);connect(threshold,rear,true);
+ }
+}
+// Anchor each new junction to the real graph, including mid-block joins.
+// Split an existing edge at the join and retain its original access flags.
+const campusAccessEdges=[];
+{
+ const node=p=>{ADJ.push([]);return GN.push(p)-1};
+ function junction(p){
+  const near=nearestNodes(p,.24,false).find(([,i])=>!crossesObstacle(p,GN[i]));
+  if(near)return near[1];
+  let hit=null,gap=.24;
+  for(let i=0;i<ADJ.length;i++)for(const [j,,stairs,restricted] of ADJ[i]){
+   if(i>=j)continue;
+   const foot=project(p,GN[i],GN[j]),d=distance(p,foot);
+   if(d>=gap||crossesObstacle(foot,p))continue;
+   gap=d;hit={i,j,stairs,restricted,foot};
+  }
+  if(!hit)return node(p);
+  const {i,j,stairs,restricted,foot}=hit,k=node(foot);
+  ADJ[i]=ADJ[i].filter(([v])=>v!==j);ADJ[j]=ADJ[j].filter(([v])=>v!==i);
+  connect(i,k,stairs,restricted);connect(k,j,stairs,restricted);
+  return k;
+ }
+ // The Connecting Block path already renders up to the facade. Its final
+ // graph edge ends inside the wall clearance, so stop at the apron instead.
+ const approach=['Connecting Block',2.4,[[16.13,-138.17],[9.50,-111.08]]];
+ for(const [name,,line] of [...campusLinks,approach]){
+  let a=junction(line[0]);
+  for(let j=1;j<line.length;j++){
+   const b=junction(line[j]);
+   if(a!==b&&!crossesObstacle(GN[a],GN[b])){
+    if(!ADJ[a].some(([i])=>i===b))connect(a,b);
+    campusAccessEdges.push({name,a,b});
+   }
+   a=b;
+  }
  }
 }
 const snapEdges=ADJ.flatMap((edges,a)=>edges.filter(([b])=>a<b)
@@ -9621,7 +10511,10 @@ function findTarget(name){
  // Finish on the exterior apron. A ground-level line cannot reach the
  // elevated Library door, so end beside a flight and explain the last leg.
  if(fitted&&building.id===5260165)return {point:fitted.world(4.5,-8.4),mapped:true,stairsAhead:true};
- if(fitted&&!fitted.previewOnly&&building.id!==adminPassage.id)return {point:fitted.world(0,-1.4),mapped:true,building:true};
+ if(fitted&&!fitted.previewOnly&&building.id!==adminPassage.id&&edgeDistance(fitted.world(0,0))<.5)
+  return {point:building.id===15484610?fitted.world(-8.45,-2.1):fitted.world(0,-1.4),mapped:true,building:true,
+   ...(fitted.front?{note:'Estimated approach. Check the signed entrance on site.'}:{}),
+   ...(fitted.fitFrontage?{note:'Modelled workshop entrance. Check the signed door on site.'}:{})};
  const door=GATES.filter(g=>g.t==='door'&&edgeDistance(P(g.c))<1)
   .sort((a,b)=>Number(b.main)-Number(a.main))[0];
  if(door){
@@ -9774,6 +10667,7 @@ function navigate(name,quiet){
  out.innerHTML='<div><b>'+Math.round(L)+' m</b> · about '+Math.max(1,Math.round(L/78))+' min</div>'+
   (from.approximate?'<p>Starting near '+escapeText(originMenu.value)+'.</p>':'')+
   (target.note?'<p>'+escapeText(target.note)+'</p>':'')+
+  '<p>Some paths and entrances are modelled estimates. Follow campus signs on site.</p>'+
   (approximate?'<p>Approximate approach. Verify the entrance on site.</p>':'')+
   (target.stairsAhead?'<p>Ends outside at the foot of the Library stairs. No step-free entrance is verified.</p>':'')+
   (avoidSteps?'<p>Avoids mapped stairs. Accessibility needs on-site verification.</p>':'')+
