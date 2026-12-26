@@ -18,6 +18,12 @@ Blocks 4, 5 and 6 each have 15 classrooms per modelled floor, with 90 classrooms
 
 Choose **NSUT Main Gate** in Explore to arrive from the street. The university name follows the curved wall on the left beside the planted entrance. The covered passage through Admin Block crosses beneath a bridge and connects the forecourt to the Library promenade by steps at both ends. Nescafé and Central Fountain are available in Explore and Directions.
 
+## Map and directions
+
+Search for **Central Workshop** or **Department of Design** and choose a part to visit its own approach. The map shares your saved names and heights between parts with the same OpenStreetMap ID. Edits stay in your browser unless you export them.
+
+Directions mark approximate approaches and stop outside enclosed residential plots. If you tour a building along the way, directions resume from the exit. Select **My GPS location** again if you want to restart live tracking. Check entrances and access signs on campus.
+
 ## Walking controls
 
 - Use the camera button or **V** to switch between first and third person outdoors. Interiors use first person.
