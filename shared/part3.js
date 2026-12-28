@@ -1156,6 +1156,48 @@ function addReferenceEntrances() {
     flyOccluders.push(g);
   }
 
+  // Mother Dairy & Safal booths beside Shopping Complex (989260092)
+  function addCampusBooth(name,cx,cy,wallHex,accentHex,roofHex,title,subtitle,crates){
+    const g=new THREE.Group();
+    g.position.set(cx,0,-cy);S.add(g);
+    g.name=name;
+    const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
+    const wall=mat(wallHex,.88),accent=mat(accentHex,.78),roofM=mat(roofHex,.55);
+    const slab=mat(0x929999,.95),counter=mat(0xe6e8e9,.5),glassM=mat(0x3a4d55,.25);
+    const w=3.6,d=2.8,h=2.55;
+    block(g,slab,0,.06,0,w+1.1,.12,d+1.3);
+    block(g,wall,0,h/2+.12,0,w,h,d);
+    block(g,accent,0,.52,d/2+.02,w+.04,.72,.06);
+    block(g,glassM,0,1.62,d/2+.02,2.2,.95,.05);
+    block(g,counter,0,1.12,d/2+.22,2.35,.08,.42);
+    block(g,roofM,0,h+.22,0,w+.55,.22,d+.65);
+    const sm=tex(512,160,(ctx,tw,th)=>{
+      ctx.fillStyle=accentHex;ctx.fillRect(0,0,tw,th);
+      ctx.lineWidth=8;ctx.strokeStyle='#ffffff';ctx.strokeRect(10,10,tw-20,th-20);
+      ctx.fillStyle='#ffffff';ctx.font='900 62px system-ui';ctx.textAlign='center';
+      ctx.fillText(title,tw/2,84,tw-40);
+      ctx.font='600 34px system-ui';
+      ctx.fillText(subtitle,tw/2,132,tw-40);
+    });
+    const signMesh=new THREE.Mesh(new THREE.PlaneGeometry(2.7,.72),new THREE.MeshStandardMaterial({
+      map:sm,emissive:0xffffff,emissiveMap:sm,emissiveIntensity:.22,roughness:.75
+    }));
+    signMesh.position.set(0,h-.05,d/2+.26);g.add(signMesh);
+    if(crates){
+      const crateColors=[0x2e8b57,0xe07a24,0xd93829,0xe6b822];
+      for(let k=0;k<4;k++){
+        block(g,mat(crateColors[k],.82),-1.05+k*.70,.32,d/2+.42,.52,.36,.44);
+      }
+    }
+    obstacles.push([cx,cy,.35,w/2-.2,0]);
+    obstacles.push([cx,cy-1.1,.35,w/2-.2,0]);
+    obstacles.push([cx,cy+1.1,.35,w/2-.2,0]);
+    bakeDetails(g);
+    flyOccluders.push(g);
+  }
+  addCampusBooth('Mother Dairy',-32.0,136.8,'#f3f6f8','#0b5fb8','#09498f','MOTHER DAIRY','Milk & Dairy Booth',false);
+  addCampusBooth('Safal',-26.5,136.8,'#f5f7ee','#1d7a3c','#2e8b4e','SAFAL','Fruits & Vegetables',true);
+
   // Match the visible materials and silhouettes at the existing entrances.
   // The reference videos are used for observation only.
   const enamel=new THREE.MeshStandardMaterial({color:0x155077,metalness:.24,roughness:.49});
