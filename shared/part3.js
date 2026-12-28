@@ -1156,10 +1156,10 @@ function addReferenceEntrances() {
     flyOccluders.push(g);
   }
 
-  // Mother Dairy & Safal booths beside Shopping Complex (989260092)
-  function addCampusBooth(name,cx,cy,wallHex,accentHex,roofHex,title,subtitle,crates){
+  // Mother Dairy & Safal booths on the Bhaskara Hostel – APJ corner
+  function addCampusBooth(name,cx,cy,wallHex,accentHex,roofHex,title,subtitle,crates,ry=0){
     const g=new THREE.Group();
-    g.position.set(cx,0,-cy);S.add(g);
+    g.position.set(cx,0,-cy);g.rotation.y=ry;S.add(g);
     g.name=name;
     const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
     const wall=mat(wallHex,.88),accent=mat(accentHex,.78),roofM=mat(roofHex,.55);
@@ -1195,8 +1195,8 @@ function addReferenceEntrances() {
     bakeDetails(g);
     flyOccluders.push(g);
   }
-  addCampusBooth('Mother Dairy',-32.0,136.8,'#f3f6f8','#0b5fb8','#09498f','MOTHER DAIRY','Milk & Dairy Booth',false);
-  addCampusBooth('Safal',-26.5,136.8,'#f5f7ee','#1d7a3c','#2e8b4e','SAFAL','Fruits & Vegetables',true);
+  addCampusBooth('Mother Dairy',-156.5,128.0,'#f3f6f8','#0b5fb8','#09498f','MOTHER DAIRY','Milk & Dairy Booth',false,Math.PI);
+  addCampusBooth('Safal',-151.0,128.0,'#f5f7ee','#1d7a3c','#2e8b4e','SAFAL','Fruits & Vegetables',true,Math.PI);
 
   // Match the visible materials and silhouettes at the existing entrances.
   // The reference videos are used for observation only.
