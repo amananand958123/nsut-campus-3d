@@ -208,7 +208,7 @@ const placeData={"heightBasis": {"351081628": "Estimated from building use", "35
 const maxEditHeight=1000;
 function readBuildingEdits(){
  try{
-  const value=JSON.parse(localStorage['nsut-meta']||'{}');
+  let value={};try{value=JSON.parse(localStorage['nsut-meta']||'{}')}catch{}
   const edits={};
   for(const [id,props] of Object.entries(value||{})){
    if(!/^\d+$/.test(id)||!props||typeof props!=='object'||Array.isArray(props))continue;
