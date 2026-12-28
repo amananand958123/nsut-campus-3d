@@ -11746,8 +11746,8 @@ function beginGesture(e,button=false){
   movementPointer=e.pointerId;touchMove=[0,button?1:0];
   const g=gestures.get(e.pointerId);
   if(!button)setTimeout(()=>{
-   if(gestures.get(e.pointerId)===g&&!g.steering)touchMove=[0,1];
-  },105);
+   if(gestures.get(e.pointerId)===g&&!g.dragging)touchMove=[0,1];
+  },170);
  }
 }
 canvas.addEventListener('pointerdown',e=>beginGesture(e));
@@ -11761,6 +11761,10 @@ canvas.addEventListener('pointermove',e=>{
  if(!walk||!g||g.button)return;
  if(g.left){
   const x=e.clientX-g.x,y=g.y-e.clientY;
+  // A slow drag can stay inside the steering dead zone past the hold timer.
+  if(!g.steering&&Math.hypot(x,y)>2){
+   g.dragging=true;touchMove=[0,0];touchRun=false;
+  }
   if(Math.hypot(x,y)>9)g.steering=true;
   if(g.steering){
    const scale=Math.max(36,Math.hypot(x,y));
@@ -12601,8 +12605,6 @@ function watchLocation(){
  }
 },{enableHighAccuracy:true,maximumAge:5000,timeout:12000});
 }
-if(simulation){originMenu.value='@gps';followGPS=true;showDirections(true);watchLocation()}
-else describeStart();
 function routeProgress(route,point){
  let best=null;
  for(let i=1;i<route.pts.length;i++){
@@ -12679,7 +12681,8 @@ function navTick(dt){
   if(NAV.arrivalFixes>=(NAV.allowAR?2:1)){
    const message=(NAV.approximate?'You reached ':'You have arrived at ')+(NAV.label||NAV.name)+'.';
    clearRoute();document.getElementById('navout').textContent=message;
-   cue.textContent=message;clearTimeout(arrivalTimer);arrivalTimer=setTimeout(()=>{if(!NAV)cue.textContent=''},6500);return;
+   cue.textContent=message;clearTimeout(arrivalTimer);
+   arrivalTimer=setTimeout(()=>{if(!NAV&&cue.textContent===message)cue.textContent=''},6500);return;
   }
  }
  nextStep(...point,progress);
@@ -13379,6 +13382,9 @@ function syncTour(dt){
   catch{disconnectTour()}
 }
 
+// Opening directions stops movement, so vehicle state must exist first.
+if(simulation){originMenu.value='@gps';followGPS=true;showDirections(true);watchLocation()}
+else describeStart();
 // Start the visual study at the promenade. The normal navigation controls stay available.
 if(!simulation){
  showDirections(false);
@@ -13587,8 +13593,8 @@ function updateAudio(){
 }
 function gamepadMotion(dt){
   let pad;
-  try{pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected)}catch{return}
-  if(!pad||pad.mapping!=='standard')return;
+  try{pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected&&p.mapping==='standard')}catch{return}
+  if(!pad)return;
   const axis=value=>Math.sign(value)*Math.max(0,Math.abs(value)-.16)/.84;
   yaw-=axis(pad.axes[2]||0)*dt*2.3;
   pitch=THREE.MathUtils.clamp(pitch-axis(pad.axes[3]||0)*dt*1.6,-1.45,1.45);
