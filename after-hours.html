@@ -1915,7 +1915,14 @@ const indoorLayouts = new Map();
 for (const feature of D.features) {
   const result=campusFootprints(feature)
     .map(rings=>InteriorLayout.fit(feature,rings,GATES,P,inPoly)).find(Boolean);
-  if (result&&!indoorLayouts.has(feature.id)) indoorLayouts.set(feature.id,result);
+  if (result&&!indoorLayouts.has(feature.id)){
+    indoorLayouts.set(feature.id,result);
+    if(feature.id===LIBRARY_ID){
+      indoorLayouts.set(-LIBRARY_ID,{...result,id:-LIBRARY_ID,name:'Student Activity Centre',room:'Badminton Court',
+        upperRoom:null,type:'sac',levels:1,hasLift:false,upper:false,stair:null,upperPartition:null,upperTarget:null,
+        upperDoor:null,plinth:0,half:5.5,depth:14,partition:7.4,roomDoor:0});
+    }
+  }
 }
 const interiorEntrances = new Map([...indoorLayouts.values()].filter(l=>!l.previewOnly).map(l=>[l.gate,l]));
 
@@ -1977,6 +1984,7 @@ function cutPortal(geometry, layout, rear=false, side=false) {
   output.forEach((a,i)=>replacement.setAttribute(components[i],new THREE.Float32BufferAttribute(a,attrs[i].itemSize)));
   geometry.dispose();
   if(!court||side)return replacement;
+  if(layout.id===LIBRARY_ID&&!rear&&!side)return cutPortal(replacement,{...layout,id:-LIBRARY_ID,plinth:0},false,false);
   return rear?cutPortal(replacement,layout,false,true):cutPortal(replacement,layout,true);
 }
 
@@ -4349,7 +4357,92 @@ function buildInterior(layout) {
           for(let i=1;i<3;i++)add('burgundy',bx+(i/3-.5)*bw,y+.69,rz+.163,.012,.43,.009);
         }
       }
+    
+  } else if(type==='sac'){
+    // Student Activity Centre (Library Block ground level y=0):
+    // 4 side rooms along central corridor (z=0.8..7.4) + Badminton Court hall (z=7.4..14.0)
+    const wallY=floorY, hWall=storey-.17;
+    // Corridor walls & dividers
+    for(const sx of [-1,1]){
+      const wx=sx*1.6, rx=sx<0?(-half+wx)/2:(half+wx)/2, rw=half-1.6;
+      add('paint',rx,wallY+hWall/2,.8,rw,hWall,.14);
+      add('paint',rx,wallY+hWall/2,4.1,rw,hWall,.14);
+      for(const [a,b] of [[.8,1.65],[3.25,4.95],[6.55,partition]])
+        add('paint',wx,wallY+hWall/2,(a+b)/2,.14,hWall,b-a);
+      for(const cz of [2.45,5.75]){
+        add('paint',wx,wallY+2.15+(hWall-2.15)/2,cz,.14,hWall-2.15,1.6);
+        add('trim',wx,wallY+1.08,cz-.81,.18,2.16,.05);
+        add('trim',wx,wallY+1.08,cz+.81,.18,2.16,.05);
+      }
     }
+    // 1. Badminton Court (rear hall z=7.4..14.0, x=-5.5..5.5)
+    add('sportBlue',0,floorY+.012,10.7,9.2,.024,5.0);
+    for(const zLine of [8.2,13.2])add('ivory',0,floorY+.026,zLine,9.2,.008,.04);
+    for(const xLine of [-4.6,4.6])add('ivory',xLine,floorY+.026,10.7,.04,.008,5.0);
+    for(const zSvc of [9.6,11.8])add('ivory',0,floorY+.026,zSvc,9.2,.008,.03);
+    add('ivory',0,floorY+.026,10.7,.03,.008,2.2);
+    // Net & posts
+    for(const sx of [-1,1])add('steel',sx*2.65,floorY+.78,10.7,.05,1.55,.05);
+    add('frosted',0,floorY+1.18,10.7,5.24,.68,.02);
+    add('ivory',0,floorY+1.53,10.7,5.26,.04,.03);
+    // Sideline bench + rackets + shuttle
+    solids.push({x0:4.75,x1:5.35,z0:9.7,z1:11.7,low:floorY,high:floorY+.6});
+    add('birch',5.05,floorY+.43,10.7,.44,.05,1.8);
+    for(const bz of [10.0,11.4])add('steel',5.05,floorY+.21,bz,.36,.42,.06);
+    label('Badminton Court','Student Activity Centre',0,floorY+2.05,depth-.12,3.4,.58,Math.PI);
+
+    // 2. Table Tennis Room (front-left x=-5.5..-1.6, z=0.8..4.1)
+    solids.push({x0:-4.4,x1:-2.9,z0:1.25,z1:3.65,low:floorY,high:floorY+.85});
+    add('sportBlue',-3.65,floorY+.76,2.45,1.46,.04,2.55);
+    add('ivory',-3.65,floorY+.785,2.45,.025,.006,2.55);
+    add('ivory',-3.65,floorY+.785,1.18,1.46,.006,.025);
+    add('ivory',-3.65,floorY+.785,3.72,1.46,.006,.025);
+    add('steel',-3.65,floorY+.86,2.45,1.54,.14,.02);
+    for(const lx of [-4.2,-3.1])for(const lz of [1.5,3.4])add('steel',lx,floorY+.38,lz,.05,.74,.05);
+    add('mahogany',-3.55,floorY+.80,1.55,.16,.02,.24);
+    add('labYellow',-3.75,floorY+.80,3.30,.04,.04,.04);
+    label('Table Tennis Room','SAC',-3.55,floorY+2.05,.92,2.2,.44,0);
+
+    // 3. Gym (mid-left x=-5.5..-1.6, z=4.1..7.4)
+    add('gymBlack',-3.55,floorY+.01,5.75,3.7,0.02,3.1);
+    // Squat rack + barbell
+    solids.push({x0:-5.2,x1:-4.1,z0:4.45,z1:5.35,low:floorY,high:floorY+2.1});
+    for(const rx of [-5.1,-4.2])add('steel',rx,floorY+1.05,4.9,.07,2.1,.07);
+    add('steel',-4.65,floorY+1.45,4.9,1.6,.04,.04);
+    for(const px of [-5.35,-3.95])add('gymBlack',px,floorY+1.45,4.9,.07,.38,.38);
+    // Bench press & dumbbell rack
+    solids.push({x0:-5.25,x1:-4.25,z0:6.15,z1:7.05,low:floorY,high:floorY+.95});
+    add('steel',-4.75,floorY+.42,6.6,.42,.84,.85);
+    for(let k=0;k<4;k++)add('gymBlack',-4.95+k*.14,floorY+.88,6.6,.08,.12,.28);
+    // Treadmill
+    solids.push({x0:-3.35,x1:-2.45,z0:5.95,z1:7.1,low:floorY,high:floorY+1.35});
+    add('gymBlack',-2.9,floorY+.12,6.55,.78,.22,1.1);
+    add('steel',-2.9,floorY+.72,7.02,.76,1.2,.12);
+    // Mirror
+    add('glassLite',-5.43,floorY+1.3,5.75,.03,1.5,2.2);
+    label('Gym','Fitness & Weights',-3.55,floorY+2.05,4.22,1.9,.42,0);
+
+    // 4. Music & Cultural Room (front-right x=1.6..5.5, z=0.8..4.1)
+    add('woodAcoustic',5.42,floorY+1.2,2.45,.06,1.8,2.6);
+    solids.push({x0:3.8,x1:5.3,z0:1.2,z1:3.6,low:floorY,high:floorY+1.1});
+    add('birch',4.55,floorY+.12,2.4,1.35,.24,2.2);
+    add('gymBlack',4.3,floorY+.82,1.85,.38,.08,1.1);
+    add('steel',4.3,floorY+.48,1.85,.30,.64,.06);
+    add('mahogany',4.65,floorY+.58,3.0,.18,.88,.34);
+    add('gymBlack',4.75,floorY+.45,3.45,.36,.52,.36);
+    label('Music & Cultural Room','SAC',3.55,floorY+2.05,.92,2.3,.44,0);
+
+    // 5. Club & Chess Lounge (mid-right x=1.6..5.5, z=4.1..7.4)
+    add('carpetCrimson',3.55,floorY+.01,5.75,3.4,.02,2.9);
+    solids.push({x0:3.1,x1:4.2,z0:5.2,z1:6.3,low:floorY,high:floorY+.8});
+    add('lectureWood',3.65,floorY+.72,5.75,.95,.05,.95);
+    add('steel',3.65,floorY+.36,5.75,.12,.72,.12);
+    add('ivory',3.65,floorY+.755,5.75,.42,.015,.42);
+    solids.push({x0:4.65,x1:5.35,z0:4.7,z1:6.8,low:floorY,high:floorY+.9});
+    add('indigo',5.0,floorY+.36,5.75,.64,.42,1.9);
+    add('indigo',5.22,floorY+.68,5.75,.18,.52,1.9);
+    label('Club & Chess Lounge','SAC',3.55,floorY+2.05,4.22,2.3,.44,0);
+}
     if(recreation){
       const {side,front,divider,doors,doorHalf}=recreation;
       const width=half-side-.12,x=(side+half)/2;
@@ -4978,6 +5071,11 @@ function jumpToEntrance(id) {
     jump(()=>setWalk(true,x,y,Math.atan2(designSlope.ux,designSlope.uy)*180/Math.PI),true);
     return;
   }
+  if(l.id===-LIBRARY_ID){
+    const [x,y]=l.world(0,-4.6);
+    jump(()=>setWalk(true,x,y,Math.atan2(l.nx,l.ny)*180/Math.PI),true);
+    return;
+  }
   if(l.id===LIBRARY_ID||l.previewOnly||l.type==='residence'||l.type==='common'){
     const name=l.previewOnly?destinations.find(n=>n.startsWith('Central Workshop (')):NAMED.find(([,f])=>f.id===l.id)?.[0]??l.name;
     jump(()=>goTo(name),true);
@@ -5185,7 +5283,7 @@ function prepareInteriorPrograms(){
   R.compile(preview,C);
 }
 function updateInteriors(dt,seconds) {
-  const closest=walk&&!AR&&!activeInterior&&interiorsByDistance().find(reachableEntrance);
+  const closest=walk&&!AR&&!activeInterior&&interiorsByDistance().find(c=>reachableEntrance(c)&&(c.layout.id!==-LIBRARY_ID||footHeight<.95)&&(c.layout.id!==LIBRARY_ID||footHeight>=.95));
   const doorHint=document.getElementById('portal-cue');
   const enabled=walk&&!AR;
   outdoorLights.visible=!AR&&(!walk||!activeInterior);
@@ -5459,6 +5557,13 @@ function drawFloorPlan(ctx,size,level) {
     }
     ctx.font='600 '+size*.047+'px system-ui';ctx.textAlign='center';ctx.fillStyle='#f5f4e9';
     ctx.fillText(l.court?size<=200?l.name+'  ·  A – O':l.name+'  ·  Classrooms A – O':level?l.upperRoom:l.room,px(0),size<=200&&l.court?size*.134:size*.073,size*.92);
+    if(l.type==='sac'){
+      ctx.fillStyle='#193f36';ctx.font='600 '+size*.034+'px system-ui';
+      ctx.fillText('Table Tennis',px(-3.55),py(2.45),size*.28);
+      ctx.fillText('Gym',px(-3.55),py(5.75),size*.28);
+      ctx.fillText('Music Room',px(3.55),py(2.45),size*.28);
+      ctx.fillText('Club Lounge',px(3.55),py(5.75),size*.28);
+    }
     if(level&&l.recreation&&!l.court){
       const {side,front}=l.recreation,x=px((side+l.half)/2),width=(l.half-side)*scale-.025*size;
       ctx.fillStyle='#193f36';ctx.font='600 '+size*.038+'px system-ui';
@@ -7680,7 +7785,7 @@ addWalkwayDetails();
 // ---------- fast travel: pick a named building -> stand in front of its door (OSM entrance) or its nearest open side
 const namedBuildings=D.features.map(f=>[(M[f.id]?.name??f.properties.name),f]).filter(([name])=>name);
 const NAMED=buildingChoices(namedBuildings,[...placeData.gateNames,...Object.keys(placeData.places)]);
-const destinations=[...new Set(NAMED.map(([name])=>name).concat(GATES.filter(g=>g.name).map(g=>g.name),Object.keys(placeData.places)))];
+const destinations=[...new Set(NAMED.map(([name])=>name).concat(['Student Activity Centre'],GATES.filter(g=>g.name).map(g=>g.name),Object.keys(placeData.places)))];
 document.getElementById('gl').replaceChildren(...destinations.map(name=>new Option(name,name)));
 const escapeText=value=>String(value).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
 // Explore frames the landmark. Directions uses the separate walk-up point.
@@ -7691,6 +7796,7 @@ function lookFrom(point,focus,height){
  pitch=Math.atan2(height-C.position.y,Math.hypot(dx,dy));
 }
 function goTo(name){
+ if(name==='Student Activity Centre'){jumpToEntrance(-LIBRARY_ID);return;}
  if(!destinations.includes(name))return;
  previewDestination(name);
  const label='Viewing '+name.replace(/ \(OSM \d+\)(?= · part)/,'');

@@ -494,6 +494,7 @@ function addReferenceEntrances() {
       block(g,dark,side*1.41,rise+.92,lip-.08,2.84,.056,.056);
       for(let i=0;i<5;i++)block(g,dark,side*(.10+i*.69),rise+.46,lip-.08,.043,.92,.056);
     }
+    sign('STUDENT ACTIVITY CENTRE',0,1.88,-.16,2.75,.48,g);
     // Anchor the photographed central bay to the actual mapped recess.
     // Keep the cutaway for the reading room clear on the upper landing.
     g.name='Central Library · side flights and recessed screen';

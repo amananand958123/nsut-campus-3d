@@ -292,6 +292,13 @@ const InteriorLayout = (() => {
       if(!l.upperAisle)result.upper.entry=[upperHalf-radius,.48];
     }
     if(l.theatre)result['theatre-back']={name:'Back of lecture theatre',level:0,target:[l.theatre.aisle,l.depth-.61]};
+    if(l.type==='sac'){
+      const entry=[.67,.48];
+      result['table-tennis']={name:'Table Tennis Room',level:0,target:[-2.25,2.45],entry};
+      result.gym={name:'Gym',level:0,target:[-2.25,5.75],entry};
+      result['music-room']={name:'Music & Cultural Room',level:0,target:[2.25,2.45],entry};
+      result['club-lounge']={name:'Club & Chess Lounge',level:0,target:[2.25,5.75],entry};
+    }
     result.exit={name:l.previewOnly?'Preview entrance':'Campus exit',level:0,target:[-.53,.55],entrance:true,
       arrival:l.previewOnly?'Use Exit tour to return to campus.':'Exit through the glass doors.'};
     return result;
@@ -418,6 +425,19 @@ const InteriorLayout = (() => {
     add(half,half+.16,.0,depth,floorY,floorY+storey*(upper?2:1));
     add(-half,half,depth,depth+.16,floorY,floorY+storey*(upper?2:1));
     doorway(partition,roomDoor,roomHalf,floorY,floorY+storey-.17);
+    if(layout.type==='sac'){
+      const top=floorY+storey-.17;
+      for(const sx of [-1,1]){
+        const wx=sx*1.6;
+        // Front cap at z=0.8, divider at z=4.1, and corridor walls with 1.6m doorways at z=2.45 & z=5.75
+        add(sx<0?-half:wx,sx<0?wx:half,.71,.89,floorY,top);
+        add(sx<0?-half:wx,sx<0?wx:half,4.01,4.19,floorY,top);
+        for(const [a,b] of [[.8,1.65],[3.25,4.95],[6.55,partition]])
+          add(wx-.09,wx+.09,a,b,floorY,top);
+        for(const cz of [2.45,5.75])
+          add(wx-.09,wx+.09,cz-.8,cz+.8,floorY+2.15,top);
+      }
+    }
     }
     add(-half+.04,-doorHalf,.015,.24,0,floorY+storey);
     add(doorHalf,half-.04,.015,.24,0,floorY+storey);
@@ -693,6 +713,7 @@ const InteriorLayout = (() => {
     if(layout.type==='reception'||layout.type==='tp')target=[layout.type==='tp'?-.63:.05,depth];
     if(layout.type==='studio')target=[-layout.half*.31,depth-.47];
     if(layout.type==='shopping')target=[-layout.half*.38,depth-1.15];
+    if(layout.type==='sac')target=[0,depth-.7];
     const aim=theatre?2.08:layout.type==='classroom'||layout.type==='smartclass'?1.38:layout.type==='library'?1.34:1.05;
     if(layout.court)target[0]+=layout.court.lab;
     return {position,target,floor,pitch:Math.atan2(aim-floor-1.65,Math.hypot(target[0]-x,target[1]-z))};
