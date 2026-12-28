@@ -4602,7 +4602,7 @@ function buildInterior(layout) {
     for(const side of [-1,1])for(let i=0;i<6;i++)for(const sign of [-1,1])
       add(side>0?'green':'blue',side*.54+sign*i*.03,floorY+.01,1.47-side*i*.034,.054,.007,.047);
   }
-  if(!signedFront&&layout.id!==LIBRARY_ID&&!hasReferencePortal(layout.id)&&layout.id!==15484610){
+  if(!signedFront&&Math.abs(layout.id)!==LIBRARY_ID&&!hasReferencePortal(layout.id)&&layout.id!==15484610){
     if(smallHall){
       const width=Math.min(2.74,half*1.32);
       add('metal',0,2.777,-.286,width+.066,.39,.092);
@@ -4995,6 +4995,9 @@ function walkPosition(x,y,allowGhost=false) {
   const nearby=activeInterior || [...indoorLayouts.values()].find(l=>{
     if(l.previewOnly)return false;
     const [u,v]=l.local(currentX,currentY);
+    // At the stacked doors use the lower portal only on its central apron.
+    // Keep the Library's side flights in charge of their own walking surface.
+    if(l.id===LIBRARY_ID&&footHeight<.22&&Math.abs(u)<1.95&&v>-1.44&&v<.36)return false;
     return l.id===LIBRARY_ID
       ? Math.abs(u)<libraryApproach.outer+.5 && v<.55 && v>libraryApproach.bottom-.55
       : (Math.abs(u)<2||l.court&&Math.abs(u-l.court.exitX)<1.32) && v<.36 && v>-1.5;
@@ -5145,7 +5148,9 @@ function updateInteriors(dt,seconds) {
       if(layout.closure)layout.closure.visible=!AR&&!scene.group.visible;
       continue;
     }
-    scene.group.visible=enabled&&(activeInterior===layout||!layout.previewOnly&&d<42);
+    // The two interiors use the same footprint with overlapping ceiling details.
+    const otherFloor=activeInterior&&activeInterior.id===-layout.id&&Math.abs(layout.id)===LIBRARY_ID;
+    scene.group.visible=enabled&&!otherFloor&&(activeInterior===layout||!layout.previewOnly&&d<42);
     if(layout.closure)layout.closure.visible=!AR&&!scene.group.visible;
     scene.light.visible=scene.group.visible&&activeInterior===layout;
     if(scene.glass&&scene.group.visible)scene.glass.emissiveIntensity=.04+.27*hemi.intensity;
@@ -8002,6 +8007,11 @@ function targetOf(name){
  return target;
 }
 function findTarget(name){
+ if(name==='Student Activity Centre'){
+  const lower=indoorLayouts.get(-LIBRARY_ID);
+  if(lower)return {point:lower.world(0,-4.6),face:lower.world(0,0),mapped:true,
+    note:'Use the ground-floor entrance between the two Library staircases.'};
+ }
  const place=Object.hasOwn(placeData.places,name)?placeData.places[name]:null;
  if(place)return {point:P(place.approach),face:P(place.center),mapped:true,note:place.note};
  const gate=GATES.find(g=>g.name===name);

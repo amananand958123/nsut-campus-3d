@@ -558,16 +558,13 @@ function addReferenceEntrances() {
     back(lightBrick,0,14.22,-.17,15.48,4.15,.22);
     back(dark,0,14.59,-.317,15.55,.156,.088);
     for(const x of [-5.44,-1.17,1.17,5.44])punched(x,13.32,-.358,1.78,1.08,3);
-    // Recessed lower entrance beneath the deck is not an additional tour.
-    back(well,0,soffit/2,-.19,5.42,soffit,.337);
-    back(seal,0,soffit-.068,-.421,4.07,.136,.086);
-    for(let j=-3;j<=2;j++){
-      const x=.662*(j+.5);
-      back(windowGlass,x,1.02,-.38,.595,1.72,.046);
-      back(handrail,x,1.49,-.418,.635,.039,.031);
-      if(Math.abs(j+.5)<1)back(screen,Math.sign(x)*.12,.95,-.465,.034,.39,.04);
+    // The lower room supplies its own moving doors. Keep the fixed side glazing.
+    for(const side of [-1,1]){
+      back(well,side*2.03,soffit/2,-.19,1.36,soffit,.337);
+      back(windowGlass,side*1.91,1.02,-.38,1.05,1.72,.046);
+      back(handrail,side*1.91,1.49,-.418,1.09,.039,.031);
+      for(const x of [1.36,1.91,2.46])back(seal,side*x,.969,-.42,.065,1.93,.085);
     }
-    for(let i=-3;i<=3;i++)back(seal,i*.662,.969,-.42,.065,1.93,.085);
     for(const side of [-1,1]){
       back(lightBrick,side*2.72,soffit/2,-1.07,.44,soffit,2.17);
       const p=l.world(side*2.72,-1.07),q=l.world(side*2.72,-1.95);
