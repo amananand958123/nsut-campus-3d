@@ -1561,14 +1561,14 @@ function addReferenceEntrances() {
       for(let j=-4;j<=4;j++)b(graphite,side*4.67,1.83+j*.172,-.524,2.36,.022,.034);
       for(const j of [-1,0,1])b(aluminium,side*4.67+j*1.14,1.82,-.536,.042,1.51,.06);
       // Slender concertina grille beside the two swinging leaves.
-      const folds=four?3:six?12:11;
+      const folds=four?9:six?12:11;
       for(let j=0;j<folds;j++){
         const u=side*(1.53+j*.105);
         b(aluminium,u,1.38,-.409,.046,2.65,.048);
-        for(let k=0;k<5;k++)for(const slope of [-1,1]){
-          const bar=b(aluminium,u+side*.053,.334+k*.515,-.435,.022,.273,.024);
+        for(let k=0;k<10&&j+1<folds;k++)for(const slope of [-1,1]){
+          const bar=b(aluminium,u+side*.053,.255+k*.251,-.435,.022,.273,.024);
           bar.rotation.z=slope*.39;
-          bar.position.y+=slope*.128;
+
         }
       }
       b(sand,side*1.41,1.38,-.34,.105,2.68,.13);
@@ -1599,9 +1599,11 @@ function addReferenceEntrances() {
     if(!four&&!six){
       for(const i of [0,1]){
         const x=2.18+i*.6;
-        b(i?enamel:trim,x,.54,-7.52,.51,.98,.55);
-        b(i?enamel:trim,x,1.14,-7.52,.56,.27,.61);
-        b(slate,x,1.136,-7.838,.37,.144,.019);
+        const bin=i?plain(0x6eb384):plain(0x196ca7);
+        b(bin,x,.54,-7.52,.51,.98,.55);
+        b(bin,x,1.078,-7.52,.56,.155,.61);
+        b(bin,x,1.205,-7.52,.56,.195,.57).rotation.x=.31;
+        b(slate,x,1.182,-7.817,.371,.12,.019).rotation.x=.31;
         obstacles.push([...l.world(x,-7.52),.31]);
       }
       b(trim,0,3.81,-4.703,9.54,.167,.03);
@@ -1723,14 +1725,14 @@ function addReferenceEntrances() {
         const length=c.portal-l.depth;
         b(granite,side*1.36,.57,l.depth+length/2,.07,.91,length);
         b(cap,side*1.35,1.03,l.depth+length/2,.085,.045,length);
-        for(let j=0;j<1;j++){
-          const z=l.depth+length/2;
+        {
+          const z=l.depth+length/2,pane=Math.min(1.53,length-.18);
           b(brick,side*1.36,2.21,z,.08,2.34,length);
-          b(jamb,side*1.30,2.09,z,.065,1.65,1.63);
-          b(glass,side*1.251,2.09,z,.044,1.52,1.53);
-          for(const u of [-.47,0,.47])b(aluminium,side*1.22,2.09,z+u,.033,1.54,.034);
-          for(const h of [1.89,2.67])b(aluminium,side*1.22,h,z,.037,.03,1.54);
-          b(sand,side*1.29,1.22,z,.18,.083,1.69);
+          b(jamb,side*1.30,2.09,z,.065,1.65,pane+.1);
+          b(glass,side*1.251,2.09,z,.044,1.52,pane);
+          for(const u of (pane<.75?[0]:[-.47,0,.47]))b(aluminium,side*1.22,2.09,z+u,.033,1.54,.034);
+          for(const h of [1.89,2.67])b(aluminium,side*1.22,h,z,.037,.03,pane+.01);
+          b(sand,side*1.29,1.22,z,.18,.083,pane+.16);
         }
         const z=(c.portal+c.end)/2;
         b(brick,side*4.08,1.76,z,.115,3.27,c.end-c.portal);
@@ -1786,6 +1788,17 @@ function addReferenceEntrances() {
       const tile=b(rose,x,.119,z,w,.022,d),uv=tile.geometry.attributes.uv;
       for(let i=0;i<uv.count;i++)uv.setXY(i,(x+w*(uv.getX(i)-.5))/2,(z-d*(uv.getY(i)-.5))/2);
     };
+    if(six){
+      path(0,(c.end+.3)/2,2.38,c.end-.3);
+      for(const side of [-1,1])b(slate,side*1.085,.133,(c.end+.3)/2,.057,.007,c.end-.3);
+    }
+    if(!four){
+      b(cream,0,3.101,c.end-.59,1.14,.238,.112);
+      board(['GROUND FLOOR'],0,3.101,c.end-.657,1.068,.204,'#343638',160);
+      b(cap,.97,3.053,c.end-.45,.054,.2,.06);
+      b(cream,.97,2.96,c.end-.492,.153,.13,.245).rotation.x=-.29;
+      b(slate,.97,2.923,c.end-.615,.096,.075,.036);
+    }
     b(turf,0,.082,c.end+8.5,14.15,.062,17.08);
     for(const side of [-1,1]){
       path(side*.779,c.end+4.35,1.558,8.7);
@@ -1814,23 +1827,48 @@ function addReferenceEntrances() {
     }
     // Keep the garden return open to the rear teaching gallery.
     // Continue the planting beyond it, clear of the walkable paths.
-    const back= six?44:41,span=back-c.far,centre=(back+c.far)/2;
+    const {back,turn,returnHalf}=c,span=back-c.far,centre=(back+c.far)/2;
+    const bend=turn-2.22;
+    // Both aisles feed the existing gallery cutout, clear of the central masonry.
+    const drain=plain(0x55504b);
+    b(sand,0,3.31,turn+.99,returnHalf*2+.8,.275,2.84);
+    b(brick,0,4.83,turn+.12,returnHalf*2+.78,2.93,.52);
+    b(trim,0,3.64,turn-.158,returnHalf*2+.81,.155,.041);
+    for(const side of [-1,1]){
+      const u=side*2.67;
+      b(plain(0x384646),u,4.97,turn-.17,1.72,1.74,.078);
+      for(const y of [4.18,4.39,4.6])b(aluminium,u,y,turn-.25,1.82,.041,.034);
+      for(const dx of [-.86,0,.86])b(cream,u+dx,5,turn-.227,.045,1.69,.044);
+      b(headM,u,3.154,turn+.6,.84,.027,.12);
+      b(inlay,side*1.04,.135,(c.end+14.02+bend)/2,.049,.006,bend-c.end-14.02);
+      b(inlay,side*1.92,.135,bend+.66,1.79,.006,.052);
+      b(inlay,side*2.79,.135,turn-.11,.051,.006,2.98);
+      b(drain,u,.135,turn-.94,.51,.007,.28);
+      for(let i=-3;i<=3;i++)b(granite,u+i*.069,.14,turn-.94,.034,.006,.251);
+      garden.shade(u,.143,turn+.37,4.49,4.95);
+    }
     b(turf,0,.078,centre,14,.054,span);
-    path(0,(c.far+back-1.46)/2,2.48,span-1.46);
-    path(0,back-.74,14,1.46);
+    path(0,(c.far+bend)/2,2.48,bend-c.far);
+    path(0,(bend+back)/2,returnHalf*2,back-bend);
     // Brick returns frame the passage into the classroom corridor.
     for(const side of [-1,1]){
-      const from=six?45.3:42.1,len=49.6-from;
+      const from=back,len=49.6-from;
+      // Close the blind corners so the visible floor matches the collision limits.
+      const edge=side*(returnHalf+1.24)/2;
+      b(brick,edge,1.61,back+.09,returnHalf-1.24,3.08,.18);
+      b(granite,edge,.55,back-.016,returnHalf-1.24,.88,.045);
+      b(brick,side*(returnHalf+.09),1.61,(turn+back)/2,.18,3.08,back-turn);
+      b(granite,side*(returnHalf-.016),.55,(turn+back)/2,.045,.88,back-turn);
       b(brick,side*1.32,1.61,49.6-len/2,.16,3.08,len);
       b(granite,side*1.22,.55,49.6-len/2,.06,.88,len);
-      b(slate,side*1.05,.136,(49.6+c.far)/2,.053,.008,49.6-c.far);
+      b(slate,side*1.05,.136,(49.6+back)/2,.053,.008,49.6-back);
     }
-    b(sand,0,3.19,47.35,2.72,.18,4.5);
-    board(['TEACHING GALLERY'],0,2.77,six?45.15:42.05,2.28,.38,'#25443c',82);
+    b(sand,0,3.19,(49.6+back)/2,2.72,.18,49.6-back);
+    board(['TEACHING GALLERY'],0,2.77,back+.22,2.28,.38,'#25443c',82);
     path(0,(back+49.61)/2,14,49.61-back);
     for(const side of [-1,1]){
       path(side*6.34,centre-.73,1.32,span-1.46);
-      for(const x of [1.82,4.58]){
+      for(const x of [4.83]){
         const u=side*x,z=centre-.74;
         garden.shade(u,.113,z,3.95,3.48);
         garden.bush(u,.52,z,.88,.67,.83,x<2?0x557439:0x779148);
@@ -1838,6 +1876,18 @@ function addReferenceEntrances() {
       }
     }
     for(const {kind,x,z,w,d,h} of c.features){
+      if(kind==='returnWall'||kind==='returnPier'){
+        b(brick,x,1.764,z,w,3.27,d);
+        b(sand,x,.521,z,w+.038,.802,d+.035);
+        b(cap,x,.185,z,w+.054,.116,d+.047);
+        b(sill,x,.937,z,w+.047,.046,d+.051);
+        garden.shade(x,.142,z,w+1.19,d+1.42);
+        if(kind==='returnWall'){
+          b(trim,0,1.639,z-.241,.348,.168,.016);
+          for(let i=-1;i<=1;i++)b(cream,0,1.64+.032*i,z-.253,.207-i*.035,.012,.01);
+          b(slate,-1.61,1.94,z-.262,.049,2.31,.047);
+        }
+      }
       if(kind==='pier'){
         b(brick,x,1.76,z,w,3.285,d);
         b(plinth,x,.52,z,w+.043,.80,d+.043);
@@ -1848,16 +1898,28 @@ function addReferenceEntrances() {
       if(kind==='seat'){
         b(six?slate:w>d?plinth:cap,x,.57,z,w,.091,d);
         garden.shade(x,.13,z,w*1.24+.87,d*1.24+.87);
-        if(six&&z>c.end-1){
+        if(!four&&z>c.end-1.5){
           // Squared dark-stone seating plinths flank the court opening.
-          b(slate,x,.321,z,w-.028,.414,d-.027);
+          b(six?slate:sill,x,.321,z,w-.028,.414,d-.027);
           b(cap,x,.104,z,w,.027,d);
         }else for(const i of [-1,0,1])
           b(granite,x+i*w*.4,.322,z+i*d*.4,w>d?.128:w-.05,.401,w>d?d-.06:.158);
-        if(!six&&w>d)b(sand,x,.787,z+.26,w,.419,.145);
+        if(four&&w>d)b(sand,x,.787,z+.26,w,.419,.145);
       }
       if(kind==='tree'){
         b(loam,x,.127,z,w+.49,.028,d+.49);
+        if(!x){
+          for(let i=0;i<9;i++){
+            const a=i*2.399;
+            const root=b(cap,.246*Math.cos(a),.183,z+.246*Math.sin(a),.43,.089,.073);
+            root.rotation.y=-a;root.rotation.z=-.226;
+          }
+          for(let i=0;i<44;i++){
+            const a=i*2.4,r=.68+(i*43%31)*.066;
+            const leaf=b(i%2?sill:loam,r*Math.cos(a),.136,z+r*Math.sin(a),.093,.005,.032);
+            leaf.rotation.y=a;
+          }
+        }
         garden.tree(x,.124,z,h,h*.39,0x554333);
         // Tapered trunk divides just above the eye line.
         for(const side of [-1,1]){
@@ -1881,6 +1943,7 @@ function addReferenceEntrances() {
       }
       if(kind==='courtSeat'){
         b(brick,x,.337,z,w,.414,d);
+        for(const dy of [.219,.307,.395,.483])b(cap,x,dy,z,w+.006,.009,d+.006);
         b(cap,x,.557,z,w+.042,.065,d+.046);
         garden.shade(x,.138,z,w+.77,d+.95);
       }

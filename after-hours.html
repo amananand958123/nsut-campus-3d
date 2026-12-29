@@ -2995,6 +2995,15 @@ function buildInterior(layout) {
         if(lecture){
           for(const sign of [-1,1])item('grain',sign*w*.43,1.46,d-.083,w*.12,2.85,.055);
           item('labBlue',-w*.32,.65,d-1.032,.39,.39,.015);
+          for(const side of [-1,1]){
+            const px=side*w*.412;
+            item('charcoal',px,2.49,d-.195,.26,.396,.18);
+            item('graphite',px,2.48,d-.293,.216,.32,.02);
+            for(const pos of [.25,.53,.81]){
+              item('steel',side*w*.253,3.201,d*pos,.754,.047,.754);
+              item('paper',side*w*.253,3.17,d*pos,.698,.024,.698);
+            }
+          }
         }
         const compact=d<4.6;
         const rows=compact?2:Math.max(2,Math.floor((d-3.48)/1.19)+1);
@@ -3019,12 +3028,12 @@ function buildInterior(layout) {
               part.position.set(bx,by,bz);board.add(part);
             }
           }else{
-            item(r.use==='vlsi'?'deskOak':'grain',u,.758,v,width,.061,.50);
+            item(lecture?'labBlue':r.use==='vlsi'?'deskOak':'grain',u,.758,v,width,.061,.50);
           }
           item('trim',u,.57,v+.18,width-.14,.29,.04);
           for(const end of [-1,1]){
             const edge=u+end*(width/2-.066);
-            item('metal',edge,.37,v,.044,.74,.34);
+            item(lecture?'ivory':'metal',edge,.37,v,.044,.74,.34);
             item('metal',edge,.044,v,.083,.059,.48);
           }
           if(benchRows){
@@ -5128,7 +5137,7 @@ function buildInterior(layout) {
     add('granite',0,.04,-1.04,doorHalf*2+.12,.08,1.46);
   const doors=[];
   const glass=new THREE.MeshPhysicalMaterial({color:0x4f6868,transparent:true,opacity:court?.15:.46,roughness:.24,metalness:.08,depthWrite:false});
-  const frame=material(court?'steel':'metal');
+  const frame=material(court?'ivory':'metal');
   function boxMesh(w,h,d,mat,x,y,z,parent) {
     const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m;
   }
@@ -5137,6 +5146,11 @@ function buildInterior(layout) {
     leaf.position.set(side*doorHalf,.041,InteriorLayout.hingeZ);group.add(leaf);
     const mid=-side*w/2;
     boxMesh(w-.09,h-.15,.026,glass,mid,h/2,0,leaf);
+    if(court){
+      boxMesh(w-.09,h*.30,.034,material('frosted'),mid,h*.216,0,leaf);
+      boxMesh(w,.158,.084,material('brass'),mid,.087,0,leaf);
+      boxMesh(w,.033,.067,frame,mid,h*.369,0,leaf);
+    }
     for(const x of [0,-side*w])boxMesh(.053,h,.079,frame,x,h/2,0,leaf);
     for(const y of [.025,h*.47,h-.025])boxMesh(w,.057,.085,frame,mid,y,0,leaf);
     for(const z of [-.093,.093])boxMesh(.036,.35,.04,material('brass'),-side*(w-.113),1.1,z,leaf);
@@ -5764,6 +5778,7 @@ function drawFloorPlan(ctx,size,level) {
       ctx.fillStyle='#efe6d1';rect(-1.38,1.38,l.court.end,l.court.far);
       rect(-7,7,l.court.end+8.72,l.court.end+9.85);
       rect(-1.24,1.24,l.court.end+9.85,49.6);
+      rect(-l.court.returnHalf,l.court.returnHalf,l.court.turn-2.22,l.court.back);
       ctx.fillStyle='#183c36';rect(-l.half,-1.8,l.partition,l.depth);
       const {classes,left,hallEnd}=l.court;
       ctx.fillStyle='#efe6d1';
@@ -6581,6 +6596,8 @@ function waveFlag(t){if(!flagCloth?.visible||C.position.distanceToSquared(flagAn
     }
     if(rear)for(let j=0;j<bays;j++){
      const u=(j+.18)*length/bays;
+     const [cx,cz]=layout.local(x+ux*u+nx*.94,y+uy*u+ny*.94);
+     if(Math.abs(cx)<(cz<layout.court.back+.25?4.1:1.58))continue;
      add(columns,u,.94,level/2,.30,level,.30);
      add(soffits,u,.94,.47,.35,.94,.35);
     }

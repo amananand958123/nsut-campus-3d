@@ -138,6 +138,8 @@ const InteriorLayout = (() => {
     const lab=half+1.84,limit=lab+half,far=end+17;
     // Local boxes are shared by the scene, the pedestrian and the plan.
     const features=[];
+    // 132229 00:53 and 161446 00:00. Distances remain fitted to the model.
+    const back=link?44:41,turn=back-2.37,returnHalf=3.65;
     const put=(kind,x,z,w,d,h)=>features.push({kind,x,z,w,d,h});
     for(const side of [-1,1]){
       const row=side*(link?1.94:2.23);
@@ -145,8 +147,10 @@ const InteriorLayout = (() => {
       put('seat',row,link?5.51:5.75,.58,link?2.24:2.72,.47);
       put('pier',row,link?6.97:7.43,.59,.63,3.34);
       for(const x of (link?[1.94,3.82]:[2.34,6.10]))put('pier',side*x,end-.32,.66,.69,3.52);
-      put('seat',side*(link?2.88:4.22),end-.31,link?1.20:3.08,.63,.49);
-      if(link)put('hedge',side*5.56,end+.12,2.88,.61,.57);
+      if(link)put('seat',side*2.88,end-.31,1.20,.86,.49);
+      else if(id===12821732)put('seat',side*1.648,end-.55,.65,1.54,.49);
+      else put('seat',side*4.22,end-.31,3.08,.63,.49);
+      if(link)put('hedge',side*5.56,end+.12,2.88,.61,.48);
       if(link){
         for(const dz of [2.02,6.88])put('hedge',side*2.05,end+dz,.68,1.12,.45);
       }else put('hedge',side*1.84,end+5.05,.56,8.38,id===12821732?.39:.52);
@@ -154,15 +158,18 @@ const InteriorLayout = (() => {
       if(id===12821731)put('bed',side*4.12,end+10.83,4.32,2.32,.52);
       else for(const dir of [-1,1]){
         // Four detached L-shaped seats leave both returns and the axial path open.
-        const dx=link?3.92:3.56;
+        const dx=link?3.31:3.04;
         put('courtSeat',side*dx,end+11.3+dir*2.09,3.05,.48,.49);
-        put('courtSeat',side*(dx+1.285),end+11.3+dir*1.36,.48,.98,.49);
+        put('courtSeat',side*(dx+1.285),end+11.3+dir*1.24,.48,1.22,.49);
       }
-      put('tree',side*5.35,end+4.18,.64,.64,6.8);
+      if(!link||side<0)put('tree',side*(link?5.87:5.35),end+(side<0?5.31:3.68),.64,.64,side<0?6.45:5.6);
       put('border',side*7.28,end+8.75,.56,17.5,.69);
-      put('bed',side*4.35,end+16,4.72,1.34,.49);
+      if(id===12821731)put('bed',side*4.35,end+16,4.72,1.34,.49);
+      else put('topiary',side*(link?3.42:4.05),end+15.65,.68,.64,1.87);
     }
-    put('tree',0,end+11.3,.75,.75,8.8);
+    put('tree',0,end+11.3,.68,.68,link?7.95:8.35);
+    put('returnWall',0,turn,3.5,.46,3.3);
+    for(const side of [-1,1])put('returnPier',side*(returnHalf+.19),turn,.38,.5,3.3);
     for(const side of [-1,1])put('border',side*4.22,far+.13,5.58,.48,.64);
     // Modelled bays within the front wing. Keep the stair and the existing
     // teaching lab in place. The transverse hall goes around the stair.
@@ -174,7 +181,7 @@ const InteriorLayout = (() => {
     ];
     // Estimated door axis. The parking entrance looks directly at the lift.
     const lift=link?{x:exitX,z:10.15,landing:[exitX,9.03]}:null;
-    const court={id,lift,end,lab,limit,far,features,link,portal,gallery,exitX,left,hallEnd,classes};
+    const court={id,lift,back,turn,returnHalf,end,lab,limit,far,features,link,portal,gallery,exitX,left,hallEnd,classes};
     court.floors=[0,1].map(level=>teachingFloor(court,half,partition,level));
     for(const r of classes)r.level=0;
     classes.push(...court.floors[0].rooms);
@@ -596,7 +603,8 @@ const InteriorLayout = (() => {
         (x<=r.x1&&z>=c.hallEnd&&z<=r.z1)))||
         (x>=layout.half-radius&&x<=a.x1&&z>=a.z0&&z<layout.partition);
       // A paved path across the rear garden joins the central gallery bay.
-      const through=z>=c.far-radius&&z<=49.6&&Math.abs(x)<=1.24-radius;
+      const through=z>=c.far-radius&&z<=49.6&&Math.abs(x)<=
+        (z>=c.turn-2.22+radius&&z<=c.back-radius?c.returnHalf:1.24)-radius;
       if(!inWing&&!through){
         if(z>c.far-radius||x< -7+radius||x>c.limit-radius)return null;
         if(z<layout.partition&&Math.abs(x)>layout.half-radius)return null;
