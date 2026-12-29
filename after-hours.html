@@ -9263,8 +9263,10 @@ function saveTour(){
     const layout=indoorLayouts.get(Number(option.value));
     if(layout)option.textContent=layout.name+(visits.has(layout.id)?' ✓':'');
   }
+  // Report failure (private browsing, full or blocked storage) so the
+  // Save button does not claim success when nothing was stored.
   try{
-    try{localStorage.setItem('nsut-game-visits',JSON.stringify({visits:[...visits],pose:savedWalk,weather:weather.value,quality:quality.value}))}catch{};
+    localStorage.setItem('nsut-game-visits',JSON.stringify({visits:[...visits],pose:savedWalk,weather:weather.value,quality:quality.value}));
     return true;
   }catch{return false}
 }
