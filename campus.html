@@ -2133,22 +2133,28 @@ function buildInterior(layout) {
       }
       add('galleryPier',x,2.99,stair.z0-.18,width+.43,.48,.185);
       add('green',x,3.05,stair.z0-.28,width+.42,.103,.041);
-      add('redpipe',edge,1.46,stair.z0-.194,.14,.49,.125);
+      // 161446 at 00:11, opposite the bin on the right jamb.
+      for(const offset of [-.082,.082]){
+        const mount=stair.x0-.06+offset;
+        add('redpipe',mount,1.69,stair.z0-.228,.136,.49,.14);
+        add('charcoal',mount,1.969,stair.z0-.228,.107,.075,.081);
+        add('ivory',mount,1.71,stair.z0-.302,.089,.138,.012);
+      }
       const bin=edge+.25,face=stair.z0-.29;
       add('labBlue',bin,.522,face,.367,.804,.37);
       add('blue',bin,.96,face,.405,.198,.402);
       add('charcoal',bin,.951,face-.207,.268,.087,.018);
       solids.push({x0:bin-.19,x1:bin+.19,z0:face-.19,z1:face+.19,low:floorY,high:1.06});
-      for(const h of [1.39,1.55])add('ivory',edge,h,stair.z0-.26,.112,.042,.015);
+
       for(let i=0;i<=8;i++)add('trim',x+(i-4)*width/8,3.05,stair.z0-.304,.008,.101,.01);
       add('dark',x,2.721,stair.z0-.095,width,.04,.39);
       add('lamp',x,2.688,stair.z0+.23,.82,.026,.085);
-      add('metal',edge,1.742,stair.z0-.194,.106,.078,.1);
+
       for(let j=0;j<6;j++){
         const u=edge+.074+j*.069;
         add('ivory',u,1.45,stair.z0,.021,2.55,.058);
-        for(let k=0;k<6;k++)for(const dir of [-1,1])
-          add('enamel',u, .39+k*.42,stair.z0-.04,.017,.43,.019,dir*.17);
+        if(j<5)for(let k=0;k<6;k++)for(const dir of [-1,1])
+          add('enamel',u+.0345,.39+k*.42,stair.z0-.04,.017,.426,.019,dir*.163);
       }
       solids.push({x0:edge-.1,x1:edge+.47,z0:stair.z0-.15,z1:stair.z0+.15,low:floorY,high:2.67});
       }
@@ -2750,6 +2756,13 @@ function buildInterior(layout) {
           item('brick',shift,2.65,-.081,lintel,.31,.08);
           for(let i=1;i<8;i++)item('panel',shift+lintel*(i/8-.5),2.65,-.123,.008,.31,.006);
           printed(portal,-.131,2.65,.32,.185,col,row,128,100);
+          if(r.referenceRoom==='129'){
+            for(const side of [-1,1]){
+              item('charcoal',shift+side*.065,1.14,-.106,.029,.181,.052);
+            }
+            item('charcoal',shift,.941,-.111,.393,.039,.043);
+            item('charcoal',shift,.883,-.121,.073,.094,.039);
+          }
           const side=r.referenceRoom==='115'?1:-1;
           printed((u,v)=>portal(u+side*(doorHalf+.312),v),-.151,1.69,.58,.253,col+128,row,280,100);
         }else printed(portal,-.115,2.81,1.89,.46,code%5*408,Math.floor(code/5)*100,408,100);
