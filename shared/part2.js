@@ -94,6 +94,12 @@ const InteriorLayout = (() => {
         // Set it back within the fitted hall pending a measured stair core.
         const stairSetback=profile.furnishing==='computer'?.72:0;
         const stair=upper?{x0:-half+.25,x1:-half+2.05,z0:profile.academicWing?top+stairSetback-5.7:2.65,z1:top+stairSetback}:null;
+        if(feature.id===12821732&&stair){
+          stair.x1=-2.65;
+          stair.split=(stair.x0+stair.x1)/2;
+          stair.turn=stair.z0+2.88;
+          stair.z1=stair.turn+1.45;
+        }
         const roomDepth = profile.type==='common'?depth-2.53:['canteen','workshop','residence'].includes(profile.type)?6.65:profile.type==='library'?5.18:4.55;
         const partition = profile.type==='auditorium' ? Math.max(2.55,depth*.234) : Math.max(2.45,depth-roomDepth);
         // In the two signed walks, the front doors look straight into
@@ -127,8 +133,8 @@ const InteriorLayout = (() => {
     // The inner ring of Block 6 projects towards the garden. Its end
     // runs from (-1.56,21.22) to (2.50,21.12) in entrance coordinates.
     const link=id===12824489;
-    const end=link?24:id===12821731?19.115:18.52;
-    const portal=link?21.18:end, gallery=link?4.12:7;
+    const end=link?17.24:id===12821731?19.115:18.52;
+    const portal=link?14.52:end, gallery=link?4.12:7;
     const lab=half+1.84,limit=lab+half,far=end+17;
     // Local boxes are shared by the scene, the pedestrian and the plan.
     const features=[];
@@ -141,15 +147,23 @@ const InteriorLayout = (() => {
       for(const x of (link?[1.94,3.82]:[2.34,6.10]))put('pier',side*x,end-.32,.66,.69,3.52);
       put('seat',side*(link?2.88:4.22),end-.31,link?1.20:3.08,.63,.49);
       if(link)put('hedge',side*5.56,end+.12,2.88,.61,.57);
-      put('hedge',side*1.73,end+5.05,.56,8.38,.52);
-      for(const z of [2.4,5.35,8.2])put('topiary',side*2.69,end+z,.65,.66,2.1);
-      put('bed',side*4.12,end+10.83,4.32,2.32,.52);
+      if(link){
+        for(const dz of [2.02,6.88])put('hedge',side*2.05,end+dz,.68,1.12,.45);
+      }else put('hedge',side*1.84,end+5.05,.56,8.38,id===12821732?.39:.52);
+      for(const z of (link?[4.1]:[2.4,5.35,8.2]))put('topiary',side*(link?3.37:2.69),end+z,.65,.66,link?1.82:2.1);
+      if(id===12821731)put('bed',side*4.12,end+10.83,4.32,2.32,.52);
+      else for(const dir of [-1,1]){
+        // Four detached L-shaped seats leave both returns and the axial path open.
+        const dx=link?3.92:3.56;
+        put('courtSeat',side*dx,end+11.3+dir*2.09,3.05,.48,.49);
+        put('courtSeat',side*(dx+1.285),end+11.3+dir*1.36,.48,.98,.49);
+      }
       put('tree',side*5.35,end+4.18,.64,.64,6.8);
       put('border',side*7.28,end+8.75,.56,17.5,.69);
       put('bed',side*4.35,end+16,4.72,1.34,.49);
     }
     put('tree',0,end+11.3,.75,.75,8.8);
-    put('border',0,far+.13,14.05,.48,.64);
+    for(const side of [-1,1])put('border',side*4.22,far+.13,5.58,.48,.64);
     // Modelled bays within the front wing. Keep the stair and the existing
     // teaching lab in place. The transverse hall goes around the stair.
     const exitX=link?-10.58:-11.84, left=exitX-1, hallEnd=partition+2.24;
@@ -158,13 +172,19 @@ const InteriorLayout = (() => {
       {key:'classB',letter:'B',x0:exitX+1,x1:-half-.15,z0:2.40,z1:partition,door:[-half-1.36,partition],target:[-half-1.36,partition-.76]},
       {key:'classC',letter:'C',x0:left,x1:left+5.44,z0:hallEnd,z1:depth+(link?1.54:2.90),door:[left+4.23,hallEnd],target:[left+4.23,hallEnd+.76]}
     ];
-    const court={id,end,lab,limit,far,features,link,portal,gallery,exitX,left,hallEnd,classes};
+    // Estimated door axis. The parking entrance looks directly at the lift.
+    const lift=link?{x:exitX,z:10.15,landing:[exitX,9.03]}:null;
+    const court={id,lift,end,lab,limit,far,features,link,portal,gallery,exitX,left,hallEnd,classes};
     court.floors=[0,1].map(level=>teachingFloor(court,half,partition,level));
     for(const r of classes)r.level=0;
     classes.push(...court.floors[0].rooms);
     court.upperClasses=court.floors[1].rooms;
     // NSUT's room directory anchors the teaching use. Until a signed
     // route identifies the doors, these bays are marked as previews.
+    if(id===12821732){
+      for(const [letter,previewName,referenceRoom] of [['A','Cyber Security Lab','129'],['C','General Computation Lab','115']])
+        Object.assign(court.upperClasses.find(r=>r.letter===letter),{previewName,referenceRoom,use:'simulation'});
+    }
     if(id===12821731)
       Object.assign(classes.find(r=>r.letter==='J'),{previewName:'VLSI Design Lab',referenceRoom:'4015',use:'vlsi'});
     if(link){
@@ -267,6 +287,8 @@ const InteriorLayout = (() => {
       const a=plan.outline[i-1],b=plan.outline[i];
       const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
       const gaps=[];
+      if(!plan.level&&a[1]===49.6&&b[1]===49.6&&a[0]*b[0]<0)
+        gaps.push({along:Math.abs(a[0]),half:1.24});
       for(const {door:[x,z],doorHalf} of plan.rooms){
         const along=((x-a[0])*dx+(z-a[1])*dz)/length;
         if(along>doorHalf&&along<length-doorHalf&&Math.abs((x-a[0])*dz-(z-a[1])*dx)<.001)gaps.push({along,half:doorHalf});
@@ -360,6 +382,11 @@ const InteriorLayout = (() => {
     if(!stair)return [];
     const {z0,z1}=stair;
     if(!academicWing)return [{start:z0,end:z1,base:0,rise:storey,count:steps}];
+    if(stair.split)return [
+      {start:z0,end:stair.turn,base:0,rise:storey/2,count:10,x0:stair.split,x1:stair.x1},
+      {start:stair.turn,end:z1,base:storey/2,rise:0,count:0,x0:stair.x0,x1:stair.x1},
+      {start:stair.turn,end:z0,base:storey/2,rise:storey/2,count:10,x0:stair.x0,x1:stair.split}
+    ];
     const count=9,landing=.90;
     const start=z0+(z1-z0-landing)*count/steps,end=start+landing;
     const rise=storey*count/steps;
@@ -470,7 +497,13 @@ const InteriorLayout = (() => {
       add(stair.x1-.07,stair.x1+.07,stair.z0,stair.z1,floorY,floorY+storey-.17,layout.academicWing?'stairGuard':'stair');
       add(stair.x0,stair.x1,stair.z1-.03,stair.z1+.07,floorY,floorY+storey-.08,'stair');
       add(stair.x1-.07,stair.x1+.07,stair.z0,stair.z1,floorY+storey,floorY+storey+.94,guard);
-      add(stair.x0,stair.x1,stair.z0-.07,stair.z0+.07,floorY+storey,floorY+storey+.94,guard);
+      if(stair.split){
+        const {x0,x1,split,turn,z0,z1}=stair;
+        add(split-.035,split+.035,z0,turn,floorY,floorY+storey+.98,guard);
+        add(x0,x1,z1-.03,z1+.06,floorY+storey-.08,floorY+storey+.98,guard);
+        add(x0,split,z0-.04,z0+.04,floorY,floorY+storey-.18,'stair');
+      }
+      add(stair.split||stair.x0,stair.x1,stair.z0-.07,stair.z0+.07,floorY+storey,floorY+storey+.94,guard);
       doorway(upperPartition,layout.upperDoor,upperHalf,floorY+storey,floorY+2*storey-.16);
     }
     if(recreation){
@@ -495,6 +528,10 @@ const InteriorLayout = (() => {
     if(t)return floorY+t.riser*clamp(Math.floor((z-t.firstEdge+.0001)/t.pitch),0,t.rows-1);
     if (!s) return floorY;
     if(x>=s.x0 && x<s.x1 && z>=s.z0 && z<s.z1){
+      if(s.split){
+        const progress=clamp((z-s.z0)/(s.turn-s.z0),0,1);
+        return floorY+storey*(x<s.split?1-progress/2:progress/2);
+      }
       const {start,end,base,rise}=stairParts(layout).find(part=>z<part.end);
       return floorY+base+rise*(z-start)/(end-start);
     }
@@ -554,7 +591,9 @@ const InteriorLayout = (() => {
         (z>=layout.partition&&z<=c.hallEnd)||
         (x<=r.x1&&z>=c.hallEnd&&z<=r.z1)))||
         (x>=layout.half-radius&&x<=a.x1&&z>=a.z0&&z<layout.partition);
-      if(!inWing){
+      // A paved path across the rear garden joins the central gallery bay.
+      const through=z>=c.far-radius&&z<=49.6&&Math.abs(x)<=1.24-radius;
+      if(!inWing&&!through){
         if(z>c.far-radius||x< -7+radius||x>c.limit-radius)return null;
         if(z<layout.partition&&Math.abs(x)>layout.half-radius)return null;
         if(z>=layout.partition&&z<layout.depth&&x< -1.8+radius)return null;
@@ -618,6 +657,7 @@ const InteriorLayout = (() => {
   }
 
   function stairLanding(s,level){
+    if(s.split)return [(s.split+(level?s.x0:s.x1))/2,s.z0-.42];
     return [(s.x0+s.x1)/2,level?s.z1+.34:s.z0-.38];
   }
   function floorRoute(l,obstacles,from,destination,level) {

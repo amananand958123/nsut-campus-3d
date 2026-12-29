@@ -463,6 +463,21 @@ function addReferenceEntrances() {
     paving.material.color.setRGB(1.73,1.6,1.46);
     paving.rotation.x=-Math.PI/2;paving.position.set(0,.097,bottom-2.8);
     paving.receiveShadow=true;g.add(paving);
+    // Chain link ends short of the centre walk. Leave space behind it to turn to either flight.
+    const wireMap=tex(64,64,(ctx,w,h)=>{
+      ctx.clearRect(0,0,w,h);ctx.strokeStyle='#485a4f';ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(w,h);ctx.moveTo(w,0);ctx.lineTo(0,h);ctx.stroke();
+    },{rep:[28,9]});
+    const wire=new THREE.MeshStandardMaterial({map:wireMap,alphaTest:.32,side:THREE.DoubleSide});
+    for(const side of [-1,1]){
+      const z=bottom-4.7,x=side*4.05;
+      const fence=new THREE.Mesh(new THREE.PlaneGeometry(4.5,1.43),wire);
+      fence.position.set(x,.87,z);g.add(fence);
+      for(const offset of [-2.25,0,2.25])block(g,dark,x+offset,.87,z,.075,1.68,.075);
+      for(const y of [.16,1.59])block(g,dark,x,y,z,4.54,.05,.052);
+      const m=l.world(x,z),e=l.world(x+2.25,z);
+      obstacles.push([...m,.057,e[0]-m[0],e[1]-m[1]]);
+    }
     // Side flights have visible risers and a smooth walking surface above the treads.
     for(const side of [-1,1]){
       const x=side*(inner+outer)/2;
@@ -1119,6 +1134,11 @@ function addReferenceEntrances() {
       boxAt(packs[i%packs.length],x,2.28+(i%2)*.022,frontZ+.169,.14,.21,.12);
       boxAt(soffit,x,2.29,frontZ+.106,.082,.024,.007);
     }
+    for(let i=0;i<8;i++)boxAt(tray,-1.65,.25+i*.015,frontZ-.25,.947,.006,.016);
+    for(const y of [1.47,2.19]){
+      boxAt(frame,sideX-.034,y,centerZ,.105,.031,1.64);
+      for(let i=0;i<7;i++)boxAt(packs[i%4],sideX-.02,y+.115,centerZ-.65+.21*i,.092,.195,.132);
+    }
     for(const x of [-1.92,-.43,.91,1.97])
       boxAt(light,x,eave-.021,frontZ-.43,.113,.016,.082);
 
@@ -1177,6 +1197,12 @@ function addReferenceEntrances() {
     const canvas=new THREE.MeshStandardMaterial({map:awningMap,roughness:1,side:THREE.DoubleSide});
     function awning(x,y,z,width,rotation=0){
       const group=new THREE.Group();group.position.set(x,y,z);group.rotation.y=rotation;g.add(group);
+      for(let i=0;i<24;i++){
+        const tab=new THREE.Mesh(new THREE.CircleGeometry(width/48,10,Math.PI,Math.PI),canvas);
+        const uv=tab.geometry.attributes.uv;
+        for(let j=0;j<uv.count;j++)uv.setX(j,(i+.5)/24);
+        tab.position.set(width*((i+.5)/24-.5),-.549,.69);group.add(tab);
+      }
       const profile=[[0,0],[.25,-.055],[.48,-.20],[.67,-.43],[.69,-.55]];
       for(let i=1;i<profile.length;i++){
         const [z0,y0]=profile[i-1],[z1,y1]=profile[i];
@@ -1209,6 +1235,17 @@ function addReferenceEntrances() {
       block(g,sill,x+.425,1.75,front-.045,.033,.98,.055);
     }
     awning(-w/2-.02,2.64,.04,2.10,-Math.PI/2);
+    const tins=[red,sill,mat(0xe5af33),mat(0x5c925c)];
+    for(const x of [-1.88,1.88]){
+      for(let j=0;j<3;j++){
+        block(g,slab,x,1.32+j*.29,front-.018,2.94,.031,.13);
+        for(let k=0;k<12;k++)block(g,tins[(j+k)%4],x+(k-5.5)*.228,1.44+j*.29,front-.027,.135,.19,.091);
+      }
+      for(const dx of [-.97,.36])block(g,sill,x+dx,1.74,front+.039,.04,.98,.036);
+    }
+    panel(2.91,1.73,front+.067,.62,.54,'#315a3e',['JUICE','MENU']);
+    block(g,glass,-w/2,1.76,0,.042,1.06,2.21);
+    block(g,sill,-w/2-.04,1.74,0,.06,1.08,.056);
     panel(-1.88,.88,front+.014,2.70,.43,'#315a3e',['MOTHER DAIRY']);
     panel(1.88,.72,front+.014,2.92,.77,'#a62021',['Safal','Fresh Juice']);
     block(g,red,.26,1.67,front+.027,.39,1.43,.04);
@@ -1252,8 +1289,8 @@ function addReferenceEntrances() {
     const plain=(color,r=.83)=>new THREE.MeshStandardMaterial({color,roughness:r});
     const granite=new THREE.MeshStandardMaterial(mapped('stone',1,1,.22));
     granite.color.setRGB(1.19,1.04,.94);
-    const plinth=plain(0xb9ad99),cap=plain(0x70503e,.46);
-    const slate=plain(0x293333),sand=plain(0xe6deca),sill=plain(0x986952,.47);
+    const plinth=plain(four?0xb2a294:0xb9ad99),cap=plain(0x70503e,.46);
+    const slate=plain(0x293333),sand=plain(four?0xc6b9a9:0xe1d6bf),sill=plain(0x986952,.47);
     const trim=plain(0x224f48),glass=plain(0x35474c,.27),aluminium=plain(0xbbbaa7,.41);
     const garden=campusGarden(g,l.id,mobile);
     function board(lines,x,y,z,w,h,bg='#007fbb',size=75,angle=Math.PI){
@@ -1270,11 +1307,47 @@ function addReferenceEntrances() {
       const face=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map,toneMapped:false}));
       face.position.set(x,y,z);face.rotation.y=angle;g.add(face);
     }
+    if(six){
+      // Parking-side cream lattice with a fixed transom. The centre lane
+      // follows the existing side-door collision and sloping threshold.
+      const u=c.exitX;
+      const cream=plain(0xe3debd);
+      b(brick,u,3.58,-.47,5.78,.8,.18);
+      b(trim,u,3.51,-.57,5.8,.19,.045);
+      for(const sign of [-1,1]){
+        b(brick,u+sign*1.98,1.56,-.335,2.16,3.13,.28);
+        b(sand,u+sign*2.0,.40,-.493,2.18,.8,.052);
+        const x=u+sign*2.47;
+        b(glass,x,1.80,-.55,.62,1.88,.078);
+        for(let i=0;i<9;i++)b(aluminium,x,1.02+.19*i,-.601,.62,.025,.028);
+      }
+      board(['BLOCK','6'],u+1.92,1.74,-.57,.52,.63,'#135893',338);
+      for(let i=-10;i<10;i++){
+        const x=u+(i+.5)*.17,topOnly=Math.abs(i+.5)<5;
+        b(cream,x,(topOnly?2.59:.14)+(topOnly?.29:1.515),-.613,.021,topOnly?.58:3.03,.028);
+        for(let j=topOnly?5:0;j<6;j++)for(const r of [-1,1]){
+          const q=b(cream,x, .385+j*.50,-.634,.021,.525,.025);
+          q.rotation.z=r*.327;
+        }
+      }
+      b(cream,u,3.16,-.615,3.51,.065,.08);
+      b(cream,u,2.63,-.615,1.77,.077,.09);
+      pavingAt(g,u,-1.78,5.62,3.37);
+    }
     // Portal seen from the campus walk. Narrow pale plinths return as seats.
     pavingAt(g,0,-2.53,6.16,4.93);
     pavingAt(g,0,-8.34,3.34,6.72);
     for(const side of [-1,1]){
-      b(slate,side*1.16,.094,-8.11,.14,.009,6.78);
+      b(slate,side*1.16,.096,-8.11,four?.19:.14,.009,6.78);
+      if(four)b(slate,side*1.16,.098,-2.48,.19,.01,4.5);
+      if(!four&&!six){
+        // Wall-mounted condensing units and grilles flank the CSE porch.
+        const u=side*3.76;
+        b(sand,u,2.28,-.837,.81,.62,.55);
+        b(slate,u,2.28,-1.117,.57,.51,.039);
+        for(let j=-3;j<=3;j++)b(aluminium,u,2.28+j*.065,-1.148,.55,.024,.04);
+        for(let i=0;i<3;i++)garden.bush(u,.56+i*.565,-6.02,.55-.09*i,.61,.51,0x30503b);
+      }
       b(plinth,side*1.54,.096,-8.28,.22,.013,6.6);
       const x=side*2.84;
       b(brick,x,1.72,-porch,.83,3.44,.84);
@@ -1289,10 +1362,10 @@ function addReferenceEntrances() {
       for(let j=-4;j<=4;j++)b(graphite,side*4.67,1.83+j*.172,-.524,2.36,.022,.034);
       for(const j of [-1,0,1])b(aluminium,side*4.67+j*1.14,1.82,-.536,.042,1.51,.06);
       // Slender concertina grille beside the two swinging leaves.
-      const folds=four?5:six?12:11;
+      const folds=four?3:six?12:11;
       for(let j=0;j<folds;j++){
         const u=side*(1.53+j*.105);
-        b(sheet,u,1.38,-.409,.046,2.65,.048);
+        b(aluminium,u,1.38,-.409,.046,2.65,.048);
         for(let k=0;k<5;k++)for(const slope of [-1,1]){
           const bar=b(aluminium,u+side*.053,.334+k*.515,-.435,.022,.273,.024);
           bar.rotation.z=slope*.39;
@@ -1324,14 +1397,24 @@ function addReferenceEntrances() {
       garden.tree(tx,.01,-5.72,6.15,1.86,0x504839);
       obstacles.push([...l.world(tx,-5.72),.29]);
     }
+    if(!four&&!six){
+      for(const i of [0,1]){
+        const x=2.18+i*.6;
+        b(i?enamel:trim,x,.54,-7.52,.51,.98,.55);
+        b(i?enamel:trim,x,1.14,-7.52,.56,.27,.61);
+        b(slate,x,1.136,-7.838,.37,.144,.019);
+        obstacles.push([...l.world(x,-7.52),.31]);
+      }
+      b(trim,0,3.81,-4.703,9.54,.167,.03);
+    }
     b(slate,0,.094,-4.78,2.45,.012,.117);
-    if(six){
+    if(!four){
       // Pink-grey stone within the covered approach seen at 00:17 in the Block 6 walk.
       const porchStone=new THREE.MeshStandardMaterial(mapped('stone',2.7,2.1,.23));
       porchStone.color.setRGB(1.05,.79,.75);
       b(porchStone,0,.087,-2.25,5.42,.020,4.24);
     }
-    b(sand,0,3.17,-2.37,9.56,.22,4.7);
+    b(plain(0xaca18c),0,3.17,-2.37,9.56,.22,4.7);
     b(brick,0,3.68,-4.27,9.54,1.42,.84);
     b(brick,0,4.42,-2.28,9.54,.25,4.32);
     b(sand,0,4.51,-4.38,9.57,.095,.58);
@@ -1345,7 +1428,8 @@ function addReferenceEntrances() {
     for(const x of [-1.65,1.65])b(headM,x,3.046,-2.54,.12,.04,.12);
     canopyBounds(l,4.78,4.7,3.06);
     const departments=six?
-      ['INSTRUMENTATION AND CONTROL ENGINEERING','MANUFACTURING PROCESSES AND AUTOMATION ENGINEERING']:four?
+      ['INSTRUMENTATION AND CONTROL ENGINEERING',
+       'MANUFACTURING PROCESSES AND AUTOMATION ENGINEERING','DEPARTMENT OF PHYSICS     •     DEPARTMENT OF CHEMISTRY']:four?
       ['DEPARTMENT OF ELECTRONICS AND COMMUNICATION ENGINEERING','DEPARTMENT OF BIOLOGICAL SCIENCES AND ENGINEERING']:
       ['DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING','DEPARTMENT OF INFORMATION TECHNOLOGY'];
     b(sheet,0,3.933,-4.711,6.13,1.11,.073);
@@ -1372,9 +1456,9 @@ function addReferenceEntrances() {
     if(four){
       const x=-3.94,z=-5.12;
       for(const u of [-.52,.52])b(slate,x+u,.97,z,.043,1.94,.044);
-      b(enamel,x,1.53,z,1.38,1.16,.061);
-      board(['DIVISION OF ELECTRONICS','&','COMMUNICATION ENGINEERING','DIVISION OF BIO TECHNOLOGY'],x,1.53,z-.036,1.33,1.10,'#173c58',106);
-      const p=l.world(x,z),q=l.world(x+.67,z);
+      b(enamel,x,1.53,z,1.14,1.02,.061);
+      board(['DIVISION OF ELECTRONICS','&','COMMUNICATION ENGINEERING','DIVISION OF BIO TECHNOLOGY'],x,1.53,z-.036,1.10,.99,'#173c58',106);
+      const p=l.world(x,z),q=l.world(x+.56,z);
       obstacles.push([...p,.082,q[0]-p[0],q[1]-p[1]]);
       b(enamel,2.31,.524,-8.04,.53,1.04,.56);
       b(enamel,2.31,1.12,-8.04,.59,.28,.62);
@@ -1414,9 +1498,9 @@ function addReferenceEntrances() {
         const length=c.portal-l.depth;
         b(granite,side*1.36,.57,l.depth+length/2,.07,.91,length);
         b(cap,side*1.35,1.03,l.depth+length/2,.085,.045,length);
-        for(let j=0;j<4;j++){
-          const z=l.depth+(j+.5)*length/4;
-          b(brick,side*1.36,2.21,z,.08,2.34,length/4);
+        for(let j=0;j<1;j++){
+          const z=l.depth+length/2;
+          b(brick,side*1.36,2.21,z,.08,2.34,length);
           b(jamb,side*1.30,2.09,z,.065,1.65,1.63);
           b(glass,side*1.251,2.09,z,.044,1.52,1.53);
           for(const u of [-.47,0,.47])b(aluminium,side*1.22,2.09,z+u,.033,1.54,.034);
@@ -1454,7 +1538,7 @@ function addReferenceEntrances() {
       }
     }
     b(sand,0,3.274,c.end-.29,c.gallery*2+.03,.298,.725);
-    for(const z of (six?[4.08,6.97,8.43,13,15.1,17.2,19.3,21.4]:[4.08,7.45,9.43,14.04,c.end-2.26])){
+    for(const z of (six?[4.08,6.97,8.43,13,14.55]:[4.08,7.45,9.43,14.04,c.end-2.26])){
       const span=six?(z<13?8.96:z<c.portal?2.78:8.24):Math.abs(z-14)<1?14:10.94;
       // Split the gallery beam at the stairwell. The soffit must not
       // cross the player's headroom as they approach the upper landing.
@@ -1503,11 +1587,21 @@ function addReferenceEntrances() {
       }
       for(const [x,z] of [first,last])b(brick,x,roof/2,(49.6+z)/2,.18,roof,49.6-z);
     }
-    // The hedge at the far end of the garden bounds the playable lawn.
+    // Keep the garden return open to the rear teaching gallery.
     // Continue the planting beyond it, clear of the walkable paths.
     const back= six?44:41,span=back-c.far,centre=(back+c.far)/2;
     b(turf,0,.078,centre,14,.054,span);
+    path(0,(c.far+back-1.46)/2,2.48,span-1.46);
     path(0,back-.74,14,1.46);
+    // Brick returns frame the passage into the classroom corridor.
+    for(const side of [-1,1]){
+      const from=six?45.3:42.1,len=49.6-from;
+      b(brick,side*1.32,1.61,49.6-len/2,.16,3.08,len);
+      b(granite,side*1.22,.55,49.6-len/2,.06,.88,len);
+      b(slate,side*1.05,.136,(49.6+c.far)/2,.053,.008,49.6-c.far);
+    }
+    b(sand,0,3.19,47.35,2.72,.18,4.5);
+    board(['TEACHING GALLERY'],0,2.77,six?45.15:42.05,2.28,.38,'#25443c',82);
     path(0,(back+49.61)/2,14,49.61-back);
     for(const side of [-1,1]){
       path(side*6.34,centre-.73,1.32,span-1.46);
@@ -1527,15 +1621,15 @@ function addReferenceEntrances() {
         if(z<5&&x>0)notice(x,1.87,z-d/2-.02,Math.PI);
       }
       if(kind==='seat'){
-        b(w>d?plinth:cap,x,.57,z,w,.091,d);
+        b(six?slate:w>d?plinth:cap,x,.57,z,w,.091,d);
         garden.shade(x,.13,z,w*1.24+.87,d*1.24+.87);
         if(six&&z>c.end-1){
           // Squared dark-stone seating plinths flank the court opening.
-          b(granite,x,.321,z,w-.028,.414,d-.027);
+          b(slate,x,.321,z,w-.028,.414,d-.027);
           b(cap,x,.104,z,w,.027,d);
         }else for(const i of [-1,0,1])
           b(granite,x+i*w*.4,.322,z+i*d*.4,w>d?.128:w-.05,.401,w>d?d-.06:.158);
-        if(w>d)b(sand,x,.787,z+.26,w,.419,.145);
+        if(!six&&w>d)b(sand,x,.787,z+.26,w,.419,.145);
       }
       if(kind==='tree'){
         b(loam,x,.127,z,w+.49,.028,d+.49);
@@ -1559,6 +1653,11 @@ function addReferenceEntrances() {
           garden.bush(u,.342+garden.random()*.045,v,.35,h*.71,.35,j%3?0x789445:0x608337);
           if(!(j%2))garden.shade(u,.139,v,1.45,1.52);
         }
+      }
+      if(kind==='courtSeat'){
+        b(brick,x,.337,z,w,.414,d);
+        b(cap,x,.557,z,w+.042,.065,d+.046);
+        garden.shade(x,.138,z,w+.77,d+.95);
       }
       if(kind==='bed'){
         b(brick,x,.338,z,w,.435,d);
@@ -1690,9 +1789,21 @@ function addReferenceEntrances() {
       sign(label,0,3.443,-1.578,3.22,.442,g);
     }else{
       const students=id===952148763;
-      const width=students?4.46:3.92,depth=students?1.18:.76;
+      const width=students?5.12:3.92,depth=students?1.24:.76;
       if(students){
         pavingAt(g,0,-3.9,4.4,7.8);
+        const granite=new THREE.MeshStandardMaterial(mapped('stone',1,2,.24));
+        granite.color.setHex(0x939697);
+        for(const side of [-1,1]){
+          block(g,granite,side*1.86,1.43,-.156,1.05,2.86,.35);
+          block(g,graphite,side*1.86,.135,-.343,1.06,.27,.035);
+          for(let j=1;j<=5;j++)block(g,bronze,side*1.86,.46*j,-.338,1.04,.009,.012);
+        }
+        const railX=-2.11;
+        for(const z of [-.47,-1.72,-2.97])block(g,bronze,railX,.54,z,.048,1.08,.048);
+        for(const y of [.53,1.05])block(g,bronze,railX,y,-1.72,.052,.052,2.6);
+        const mid=l.world(railX,-1.72),tip=l.world(railX,-.42);
+        obstacles.push([...mid,.055,tip[0]-mid[0],tip[1]-mid[1]]);
         for(const side of [-1,1]){
           block(g,limestone,side*1.57,1.42,-.13,.54,2.84,.34);
           block(g,graphite,side*1.57,.124,-.25,.56,.248,.14);
@@ -2290,13 +2401,23 @@ function addNorthGate(gate){
   for(const [cx,cz,w,angle] of [[center,0,width,0],[gate.w/2,-.83,1.65,Math.PI/2]]){
     const leaf=new THREE.Group();leaf.position.set(cx,0,cz);leaf.rotation.y=angle;group.add(leaf);
     for(let i=0;i<=8;i++){
-      const bar=box(steel,0,1.14,0,i===0||i===8?.043:.021,2.08,.033);
+      const bar=box(steel,0,1.14,0,i===0||i===8?.039:.015,2.08,.033);
       leaf.add(bar);bar.position.x=w*(i/8-.5);
     }
     for(let i=0;i<=8;i++){
-      const bar=box(steel,0,.13+i*.253,0,w,.024,.028);
+      const bar=box(steel,0,.13+i*.253,0,w,.016,.023);
       leaf.add(bar);
     }
+  }
+  const yellow=new THREE.MeshStandardMaterial({color:0xe1b33d,roughness:.78});
+  for(const side of [-1,1]){
+    const u=side*(post+1.85);
+    for(const h of [.38,1.07])box(yellow,u,h,.83,2.32,.061,.056);
+    for(const dx of [-1.1,0,1.1])box(yellow,u+dx,.57,.83,.058,1.1,.065);
+    const c=Math.cos(angle),s=Math.sin(angle);
+    obstacles.push([x+c*u+s*.83,y+s*u-c*.83,.055,c*1.16,s*1.16]);
+    for(let j=0;j<13;j++)box(steel,side*(post+3.05+j*.16),.87,0,.028,1.74,.028);
+    for(const h of [.21,1.62])box(steel,side*(post+4),h,0,2,.039,.045);
   }
   const signX=-post-1.75;
   box(sandstone,signX,.88,0,2.3,1.76,.47);
@@ -2390,7 +2511,7 @@ function addMainGate(gate){
   const marble=tiles('#363841',29,1,.26);
   course(marble,.035,.41,.79);
   course(porcelain,.41,.41,.79,.5);
-  course(tiles('#504746',52,8,.28),.41,1.08,.5);
+  course(tiles('#383438',64,10,.23),.41,1.08,.5);
   course(porcelain,1.08,1.08,.5,.28);
   course(marble,1.08,1.77,.28);
   course(tiles('#b08d78',12,1,.17),1.77,2.52,.26);
@@ -2403,7 +2524,7 @@ function addMainGate(gate){
     ctx.clearRect(0,0,w,h);
     ctx.font='800 105px "Arial Narrow", Arial, sans-serif';
     ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.shadowColor='rgba(25,17,11,.95)';ctx.shadowOffsetX=4;ctx.shadowOffsetY=6;ctx.shadowBlur=5;
+    ctx.shadowColor='rgba(25,17,11,.95)';ctx.shadowOffsetX=5;ctx.shadowOffsetY=8;ctx.shadowBlur=3;
     ctx.fillStyle='#45372e';ctx.fillText(text,w/2+3,h/2+2,w*.78);
     ctx.shadowColor='transparent';
     ctx.lineWidth=2;ctx.strokeStyle='#403a32';ctx.strokeText(text,w/2,h/2-3,w*.78);
