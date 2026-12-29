@@ -31,6 +31,33 @@ Directions mark approximate approaches and stop outside enclosed residential plo
 - On a phone, hold the left side or **Hold to walk**. Slide up to run and drag the right side to look.
 - **Hide controls** clears the view. **Show controls** restores the panels.
 
+## Run it on your computer
+
+There is no build step. Serve the folder with any static web server, for example:
+
+```sh
+python3 -m http.server 8000
+```
+
+Then open <http://localhost:8000/>. The 3D pages also open straight from disk (`file://`), in which case textures load from `assets/textures.js`.
+
+The 3D view and the 2D map need WebGL. If a browser has it turned off, the pages explain how to turn on hardware acceleration instead of showing a blank screen.
+
+## Project files
+
+| File | What it is |
+| --- | --- |
+| `index.html` | Redirects to `campus.html`, keeping any deep link. |
+| `campus.html` | The 3D campus walk, directions and AR guide. |
+| `after-hours.html` | NSUT After Hours, the story game on the same 3D campus. |
+| `map.html` | The 2D/3D campus map (MapLibre) with editable building names and heights. |
+| `field-guide.html` | Phone guide for recording walking routes. |
+| `shared/part*.js` | Code shared by the two 3D pages. |
+| `shared/campus-data.js` | Route graph, room notes and tree positions shared by the two 3D pages. |
+| `shared/webgl-fallback.js` | Messages shown when WebGL is unavailable or the graphics context is lost. |
+| `assets/tex/` | Surface textures and the Admin portico photo. |
+| `vendor/three.min.js` | three.js r147. |
+
 ## Photo credit
 
 The Admin portico relief uses the projected detail from [Prateek Karandikar’s 2010 photograph](https://commons.wikimedia.org/wiki/File:NSIT_Delhi_-_front_entrance_to_Academic_and_Administrative_Block.JPG) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The photograph was resized for web delivery. Surface textures are from [Poly Haven](https://polyhaven.com/).
