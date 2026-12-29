@@ -5546,7 +5546,7 @@ roomSelect.onchange=()=>{
 document.getElementById('show-floor').onclick=()=>{
   shownFloor=indoorLevel();floorSelect.value=String(shownFloor);
   document.getElementById('plan-hint').textContent=activeInterior.court?
-    'Choose a floor, then tap A–O for classroom directions or mark a clear aisle.':
+    'Approximate layout. Select a room for directions or mark a clear aisle.':
     'Tap a clear aisle, or focus the plan and use the arrow keys and Enter to select a point.';
   stopMotion();
   const dialog=document.getElementById('floor-dialog');
@@ -5560,7 +5560,7 @@ floorSelect.onchange=()=>{
     return;
   }
   document.getElementById('plan-hint').textContent=activeInterior.court?
-    'Tap A–O for classroom directions or mark a clear aisle.':
+    'Approximate layout. Select a room for directions or mark a clear aisle.':
     'Tap a clear aisle, or use the arrow keys and Enter on the plan.';
 };
 const floorCursor=mapKeyboard(planCanvas,'floor',chooseOnPlan,()=>{
@@ -5578,23 +5578,21 @@ function chooseOnPlan(cx,cy){
   const layout=activeInterior;
   if(!layout)return;
   const {px,py,fromCanvas}=floorPlanTransform(layout,planCanvas.width,shownFloor);
+  const target=fromCanvas(cx,cy);
   if(layout.court){
-    const hit=(x,z)=>Math.abs(px(x)-cx)<14&&Math.abs(py(z)-cy)<14;
-    // Two nearby labels may share touch pixels. Resolve ties by proximity.
-    let room=null,nearest=Infinity;
-    for(const r of shownFloor?layout.court.upperClasses:layout.court.classes){
-      const x=(r.x0+r.x1)/2,z=(r.z0+r.z1)/2;
-      const d=(px(x)-cx)**2+(py(z)-cy)**2;
-      if(hit(x,z)&&d<nearest){room=r;nearest=d}
-    }
-    const key=room?.key||(!shownFloor&&hit(layout.court.exitX,-2.84)?'sideExit':null);
+    const rooms=shownFloor?layout.court.upperClasses:layout.court.classes;
+    // A press inside the drawn classroom selects the room's approach
+    // through its door, even when the press lands over a desk or bench.
+    const room=rooms.find(r=>InteriorLayout.atDestination(
+      {level:shownFloor,classroom:r},...target,shownFloor));
+    const exitHit=!shownFloor&&Math.abs(px(layout.court.exitX)-cx)<14&&Math.abs(py(-2.84)-cy)<14;
+    const key=room?.key||(exitHit?'sideExit':null);
     if(key){
       roomSelect.value=key;setRoomGuide(key);
       document.getElementById('floor-dialog').close();
       return;
     }
   }
-  const target=fromCanvas(cx,cy);
   const [x,z]=target,hint=document.getElementById('plan-hint');
   const from=layout.local(C.position.x,-C.position.z),current=indoorLevel();
   const floor=InteriorLayout.floorY+shownFloor*InteriorLayout.storey;
