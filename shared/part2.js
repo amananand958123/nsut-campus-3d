@@ -15,10 +15,10 @@ const InteriorLayout = (() => {
     12829797: {name:'Saraswati Hostel',room:'Student room preview',type:'residence',furnishing:'saraswati'},
     12824490: {name:'Central Workshop',room:'Fitting hall',type:'workshop',fitFrontage:true},
     5260165: {name:'Library Block', room:'Stacks & reading hall', upperRoom:'Central Computer Centre & Digital Library', type:'library', levels:2, hasLift:true},
-    12821731: {name:'Block 4', academicWing:true, room:'Electronics lab preview', upperRoom:'VLSI lab preview', type:'classroom', furnishing:'electronics', upperType:'vlsi', levels:2, hasLift:true},
+    12821731: {name:'Block 4', academicWing:true, room:'Electronics lab preview', upperRoom:'Microprocessor Lab preview', type:'classroom', furnishing:'electronics', upperType:'vlsi', levels:2, hasLift:true},
     12821733: {name:'Connecting Block', room:'Classroom 110', upperRoom:'Mini Auditorium', type:'classroom', upperType:'mini-auditorium', upperAisle:[.58,7.36], levels:2, hasLift:true},
     12821732: {name:'Block 5', academicWing:true, room:'Computer lab study', upperRoom:'Gym', type:'classroom', furnishing:'computer', upperType:'gym', levels:2, hasLift:true},
-    12824489: {name:'Block 6', academicWing:true, room:'Process Control lab preview', upperRoom:'Engineering Drawing & CAD preview', type:'classroom', furnishing:'robotics', levels:2, hasLift:true},
+    12824489: {name:'Block 6', academicWing:true, room:'Process Control Lab preview', upperRoom:'Engineering Drawing & CAD preview', type:'classroom', furnishing:'robotics', levels:2, hasLift:true},
     352511730: {name:'Admin Block', room:'Visitor reception', type:'reception', hasLift:true},
     952148762: {name:'Lecture Theatre Complex', room:'Lecture hall study', type:'auditorium', hasLift:true},
     952148763: {name:'Students’ Centre', room:'Dining hall', type:'canteen'},
@@ -163,6 +163,14 @@ const InteriorLayout = (() => {
     for(const r of classes)r.level=0;
     classes.push(...court.floors[0].rooms);
     court.upperClasses=court.floors[1].rooms;
+    // NSUT's room directory anchors the teaching use. Until a signed
+    // route identifies the doors, these bays are marked as previews.
+    if(id===12821731)
+      Object.assign(classes.find(r=>r.letter==='J'),{previewName:'VLSI Design Lab',referenceRoom:'4015',use:'vlsi'});
+    if(link){
+      Object.assign(court.upperClasses.find(r=>r.letter==='M'),{previewName:'Machine Drawing',use:'drafting'});
+      Object.assign(court.upperClasses.find(r=>r.letter==='N'),{previewName:'Simulation Lab',referenceRoom:'120',use:'simulation'});
+    }
     return court;
   }
 
@@ -281,12 +289,17 @@ const InteriorLayout = (() => {
     return l.court.link?[-34.8,34.8,61.65]:[-29,29,61.1];
   }
 
+  function classroomName(room){
+    if(!room.previewName)return 'Classroom '+room.letter;
+    return room.previewName+' preview';
+  }
+
   // The selector and the walking guide must agree on the room and the door.
   function roomDestinations(l) {
     const result={room:{name:l.room,level:0,target:[l.roomDoor,l.partition+.71],entry:[roomHalf-radius,.48]}};
     if(l.court){
-      for(const r of l.court.classes)result[r.key]={name:'Classroom '+r.letter,level:0,target:r.target,classroom:r};
-      for(const r of l.court.upperClasses)result[r.key]={name:'Classroom '+r.letter+' · Upper floor',level:1,target:r.target,classroom:r};
+      for(const r of l.court.classes)result[r.key]={name:classroomName(r),level:0,target:r.target,classroom:r};
+      for(const r of l.court.upperClasses)result[r.key]={name:classroomName(r)+' · Upper floor',level:1,target:r.target,classroom:r};
       result.sideExit={name:'Side exit',level:0,target:[l.court.exitX,.55],arrival:'Walk out through the side exit.'};
     }
     if(l.recreation){
@@ -725,7 +738,7 @@ const InteriorLayout = (() => {
     return {position,target,floor,pitch:Math.atan2(aim-floor-1.65,Math.hypot(target[0]-x,target[1]-z))};
   }
 
-  return {profiles,fit,bounds,roomDestinations,atDestination,routeSide,roomView,walls,stairParts,stairLanding,altitude,hits,step,floorRoute,walkingLine,
+  return {profiles,fit,bounds,classroomName,roomDestinations,atDestination,routeSide,roomView,walls,stairParts,stairLanding,altitude,hits,step,floorRoute,walkingLine,
     radius,floorY,storey,doorHalf,doorTop,leafWidth,hingeZ,doorSwing,steps};
 })();
 if (typeof module !== 'undefined') module.exports=InteriorLayout;

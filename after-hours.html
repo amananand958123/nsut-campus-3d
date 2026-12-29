@@ -2569,12 +2569,19 @@ function buildInterior(layout) {
         computer:['Linear search','Binary search','Quadratic growth','Merge sort'],
         robotics:['Step response','First order lag','Damped oscillation','Sensor noise']
       }[layout.furnishing];
+      const roomLabels=new Map();
+      for(const [level,rooms] of [court.classes,court.upperClasses].entries()){
+        for(const room of rooms)roomLabels.set(level*15+room.letter.charCodeAt(0)-65,room);
+      }
       for(let i=0;i<30;i++){
+        const room=roomLabels.get(i);
         const x=i%5*408,z=Math.floor(i/5)*100;
         g.fillStyle=i<15?'#17453f':'#243f61';g.fillRect(x,z,408,100);
         g.fillStyle='#edc985';g.fillRect(x+6,z+6,5,88);
-        g.font='600 23px system-ui';g.fillText(layout.name.toUpperCase()+'    /    '+(i<15?'GROUND':'UPPER'),x+31,z+32);
-        g.fillStyle='white';g.font='bold 46px system-ui';g.fillText('Classroom '+String.fromCharCode(65+i%15),x+29,z+82);
+        g.font='600 23px system-ui';g.fillText(room?.previewName?(room.referenceRoom?'PREVIEW · REF. '+room.referenceRoom:'ILLUSTRATIVE PREVIEW'):
+          layout.name.toUpperCase()+'    /    '+(i<15?'GROUND':'UPPER'),x+31,z+32);
+        g.fillStyle='white';g.font='bold 46px system-ui';
+        g.fillText(room?.previewName??'Classroom '+String.fromCharCode(65+i%15),x+29,z+82,350);
       }
       for(let i=0;i<4;i++){
         const x=i%2*1024,z=600+Math.floor(i/2)*212;
@@ -2802,7 +2809,28 @@ function buildInterior(layout) {
         item('ivory',0,2.47,0,doorHalf*2+.10,.09,.17);
         const topic=(index+level*2)%4,bw=Math.min(5.44,w-.64);
         item('trim',0,1.81,d-.12,bw,1.47,.075);
-        printed(at,d-.16,1.81,bw-.10,1.36,topic%2*1024,600+Math.floor(topic/2)*212,1024,212);
+        if(r.use==='drafting'){
+          const [x,z]=at(0,d-.17);
+          const drawing=tex(768,300,(ctx,w,h)=>{
+            ctx.fillStyle='#23473e';ctx.fillRect(0,0,w,h);
+            ctx.fillStyle='#eee9d1';ctx.font='bold 35px system-ui';
+            ctx.fillText('Orthographic projection',38,64);
+            ctx.strokeStyle='#eee9d1';ctx.lineWidth=4;
+            ctx.strokeRect(80,110,198,108);
+            ctx.strokeRect(404,110,184,108);
+            ctx.beginPath();
+            ctx.moveTo(80,164);ctx.lineTo(278,164);
+            ctx.moveTo(496,110);ctx.lineTo(496,218);ctx.stroke();
+            ctx.setLineDash([9,7]);ctx.lineWidth=2;
+            for(const height of [110,164,218]){
+              ctx.beginPath();ctx.moveTo(288,height);ctx.lineTo(394,height);ctx.stroke();
+            }
+            ctx.font='24px system-ui';ctx.fillText('Front view',104,262);ctx.fillText('Side view',424,262);
+          });
+          const face=new THREE.Mesh(new THREE.PlaneGeometry(bw-.10,1.36),
+            new THREE.MeshBasicMaterial({map:drawing,toneMapped:false}));
+          face.position.set(x,y+1.81,z);face.rotation.y=turn+Math.PI;wing.add(face);
+        }else printed(at,d-.16,1.81,bw-.10,1.36,topic%2*1024,600+Math.floor(topic/2)*212,1024,212);
         item('metal',0,1.07,d-.18,bw,.04,.20);
         item('paper',-.86,1.103,d-.2,.16,.03,.046);
         item('trim',.92,1.122,d-.207,.22,.064,.104);
@@ -2833,8 +2861,26 @@ function buildInterior(layout) {
         const width=Math.min(2.91,(w-2.73)/2),seats=width>2.28?3:width>1.25?2:1;
         for(let j=0;j<rows;j++)for(const sign of [-1,1]){
           const u=sign*(width/2+.57),v=compact?1.69+j*1.075:1.79+j*1.19;
-          obstacle(u,v-.244,width,1.01,.91);
-          item('grain',u,.758,v,width,.061,.50);
+          obstacle(u,v-(r.use==='drafting'?.225:.244),width,r.use==='drafting'?1.20:1.01,.93);
+          const drafting=r.use==='drafting';
+          if(drafting){
+            const [x,z]=at(u,v);
+            const board=new THREE.Group();
+            board.position.set(x,y+.826,z);
+            board.rotation.set(-.23,turn,0,'YXZ');
+            wing.add(board);
+            for(const [key,bx,by,bz,bw,bh,bd] of [
+              ['deskOak',0,0,0,width,.057,.62],
+              ['paper',0,.035,-.018,width*.65,.008,.43],
+              ['metal',0,.050,-.247,width*.93,.025,.035],
+              ['graphite',width*.31,.045,.12,.11,.018,.08]
+            ]){
+              const part=new THREE.Mesh(new THREE.BoxGeometry(bw,bh,bd),material(key));
+              part.position.set(bx,by,bz);board.add(part);
+            }
+          }else{
+            item(r.use==='vlsi'?'deskOak':'grain',u,.758,v,width,.061,.50);
+          }
           item('trim',u,.57,v+.18,width-.14,.29,.04);
           for(const end of [-1,1]){
             const edge=u+end*(width/2-.066);
@@ -2849,6 +2895,13 @@ function buildInterior(layout) {
           for(let k=0;k<seats;k++){
             const seat=u+((k+.5)/seats-.5)*width;
             if(benchRows)continue;
+            if(r.use==='simulation'||r.use==='vlsi'){
+              const monitor=Math.min(.53,width/seats*.8);
+              item('graphite',seat,1.028,v+.154,monitor,.32,.038);
+              item(r.use==='vlsi'?'metal':'blue',seat,1.028,v+.131,monitor-.04,.282,.01);
+              item('steel',seat,.842,v+.156,.056,.15,.061);
+              item('graphite',seat,.804,v-.136,monitor*.76,.021,.14);
+            }
             item('birch',seat,.453,v-.54,.448,.056,.401);
             item(accent,seat,.737,v-.737,.443,.326,.053);
             for(const m of [-1,1])item('metal',seat+m*.174,.39,v-.711,.033,.78,.033);
@@ -4279,9 +4332,9 @@ function buildInterior(layout) {
   }
   if(upper) {
     const y=floorY+storey;
-    const vlsi=layout.upperType==='vlsi';
+    const microprocessor=layout.upperType==='microprocessor';
     const cad=layout.furnishing==='robotics';
-    for(const x of (vlsi||cad?[]:type==='library'?[-half+1.42]:[-half+1.42,half-1.42])) {
+    for(const x of (microprocessor||cad?[]:type==='library'?[-half+1.42]:[-half+1.42,half-1.42])) {
       const z=depth-1.06;
       table(x,z,y,1.24,.64);
       add('paper',x-.24,y+.788,z-.15,.24,.024,.31);
@@ -4303,9 +4356,9 @@ function buildInterior(layout) {
       }
       add('labYellow',x-.57,y+.004,z,.044,.006,length+.16);
     }
-    if(vlsi){
-      // ECE's Room 4015 photograph shows parallel timber computer benches.
-      // Keep this reference layout inside the existing illustrative shell.
+    if(microprocessor){
+      // Keep the fitted workstation room and model the published
+      // Microprocessor Lab use without claiming the simulated door is 4112.
       const center=(upperPartition+depth)/2+.18,width=.84,length=depth-upperPartition-1.12;
       for(const x of [-half+3.05,half-3.38,half-1.18]){
         table(x,center,y,width,length,false);
@@ -4326,6 +4379,9 @@ function buildInterior(layout) {
           add('metal',x+.22,y+.46,z+.26,.22,.44,.123);
           add('steel',x+.108,y+.54,z+.26,.015,.012,.060);
           add('seatPad',x-.28,y+.793,z+.251,.090,.033,.060);
+          add('labBlue',x+.17,y+.79,z-.30,.28,.036,.25);
+          for(const zOffset of [-.06,.06])
+            add('graphite',x+.17,y+.819,z-.30+zOffset,.118,.022,.04);
           const seatX=x-.70;
           solids.push({x0:seatX-.225,x1:seatX+.217,z0:z-.226,z1:z+.226,low:y,high:y+.97});
           chairShells.push([seatX,y+.475,z,.217,.051,.226,0],
@@ -4343,7 +4399,7 @@ function buildInterior(layout) {
         }
       }
       add('panel',0,y+1.84,depth-.042,2.16,.92,.07);
-      label('VLSI Design Lab','Furnishings based on Room 4015',0,y+1.85,depth-.095,2.11,.64,Math.PI);
+      label('Microprocessor Lab','Preview · reference Room 4112',0,y+1.85,depth-.095,2.11,.64,Math.PI);
     }
     if(layout.upperType==='mini-auditorium'){
       solids.push({x0:-.58,x1:2.88,z0:2.80,z1:3.10,low:y,high:y+2.60});
@@ -4783,7 +4839,7 @@ function buildInterior(layout) {
       label('Lift · Elevator',upper?'Ground · Upper':'Lobby lift',lx-.342,y+2.36,lz,.96,.26,-Math.PI/2);
     }
   }
-  label(layout.room,'Illustrative interior',roomDoor,floorY+2.74,partition-.127,Math.min(2.18,half),.58,Math.PI);
+  label(layout.room,layout.furnishing==='robotics'?'Preview · reference Room 010':'Illustrative interior',roomDoor,floorY+2.74,partition-.127,Math.min(2.18,half),.58,Math.PI);
   if(layout.previewOnly)label('Preview entrance','Return via Exit tour',0,2.84,.247,2.15,.52,0);
   else {
     label('EXIT','Campus',-.55,2.84,.252,1.18,.39);
@@ -4859,7 +4915,7 @@ function buildInterior(layout) {
         }
       }else for(const x of [-half*.54,half*.54])for(let z=start+.36;z<depth-.25;z+=1.95)
         add('lamp',offsetX+x,ceiling-.019,z,.57,.040,electronics?.27:.57);
-      if(electronics&&!(y>1&&layout.upperType==='vlsi')){
+      if(electronics&&!(y>1&&layout.upperType==='microprocessor')){
         const fanZ=start+(depth-start)*.60,fanY=ceiling-.28;
         add('ceiling',offsetX,fanY+.12,fanZ,.062,.27,.062);
         add('ivory',offsetX,fanY,fanZ,.20,.105,.20);
@@ -4942,13 +4998,13 @@ function buildInterior(layout) {
   }
   if(chairShells.length){
     const upholstery=new THREE.SphereGeometry(1,14,10);
-    if(type==='auditorium'||layout.upperType==='vlsi'){
+    if(type==='auditorium'||layout.upperType==='microprocessor'){
       const p=upholstery.attributes.position;
       const squareCorner=v=>Math.sign(v)*Math.pow(Math.abs(v),.54);
       for(let i=0;i<p.count;i++)p.setXYZ(i,squareCorner(p.getX(i)),squareCorner(p.getY(i)),squareCorner(p.getZ(i)));
       upholstery.computeVertexNormals();
     }
-    const colour=type==='auditorium'?'seatPad':layout.upperType==='vlsi'?'birch':'blue';
+    const colour=type==='auditorium'?'seatPad':layout.upperType==='microprocessor'?'birch':'blue';
     const seats=new THREE.InstancedMesh(upholstery,material(colour),chairShells.length);
     chairShells.forEach(([x,y,z,w,h,d,rx,rz=0],i)=>{
       matrix.position.set(x,y,z);matrix.scale.set(w,h,d);matrix.rotation.set(rx,0,rz);
@@ -5384,7 +5440,7 @@ function updateInteriors(dt,seconds) {
   const climbing=stair&&x>=stair.x0&&x<=stair.x1&&z>=stair.z0&&z<stair.z1;
   const nearLift=atLift(activeInterior,x,z,level);
   const location=document.getElementById('indoor-where');
-  const title=activeInterior.name+' · '+(classroom?'Classroom '+classroom.letter:climbing?'Stairs':level?'Upper floor':'Ground floor');
+  const title=activeInterior.name+' · '+(classroom?InteriorLayout.classroomName(classroom):climbing?'Stairs':level?'Upper floor':'Ground floor');
   if(location.textContent!==title)location.textContent=title;
   // Walking another 90 cm takes only half a second. Keep confirmation
   // readable while entering the room, but never across a floor change.
@@ -10363,7 +10419,7 @@ const AH=(()=>{
       const k=l.id+dest.site;
       if(guideKey!==k||exit&&!guidance&&distance(here(),dest.point)>1.35){
         guideKey=k;guidance={target:dest.local,level:dest.level,classroom:dest.classroom,
-          name:exit?'Exit':dest.classroom?'Classroom '+dest.classroom.letter:s.free?'Destination':job().action,entrance:exit&&!useSide};
+          name:exit?'Exit':dest.classroom?InteriorLayout.classroomName(dest.classroom):s.free?'Destination':job().action,entrance:exit&&!useSide};
         floorRouteCache=[];l.scene.routeLine.count=0;l.arrived=null;
       }
       return dest;
@@ -10468,7 +10524,7 @@ const AH=(()=>{
   for(const key of ['four','five','six']){
     const l=indoorLayouts.get(B[key]);
     for(const room of [...l.court.classes,...l.court.upperClasses])
-      labels[key+':'+room.key]=l.name+' · Classroom '+room.letter+(room.level?' · Upper':' · Ground');
+      labels[key+':'+room.key]=l.name+' · '+InteriorLayout.classroomName(room)+(room.level?' · Upper':' · Ground');
     labels[key+':sideExit']=l.name+' · Side exit';
   }
   for(const l of indoorLayouts.values()){
@@ -10638,7 +10694,7 @@ const AH=(()=>{
     $('racebar').hidden=!s.race?.timed;
     if(s.race)$('racebar').firstElementChild.style.transform='scaleX('+Math.min(1,s.race.seconds/raceTime)+')';
     const location=activeInterior?$('indoor-where').textContent:'';
-    $('district').textContent=location.includes('Classroom ')?location:activeInterior?.name||[ [cafe,'Nescafé'],[L.fountain,'Fountain'],[L.start,'Palm walk'] ].find(([q])=>distance(q,p)<18)?.[1]||landmark(...p,30)?.split(' (')[0]||'Dwarka';
+    $('district').textContent=(location.includes('Classroom ')||location.endsWith(' preview'))?location:activeInterior?.name||[ [cafe,'Nescafé'],[L.fountain,'Fountain'],[L.start,'Palm walk'] ].find(([q])=>distance(q,p)<18)?.[1]||landmark(...p,30)?.split(' (')[0]||'Dwarka';
     $('speed').textContent=ride?world.current.name+' · '+km+' km/h':activeInterior?(indoorLevel()?'Upper floor':'Ground floor'):s.energy>0?'Sprint boost · '+Math.ceil(s.energy)+' s':'NSUT · New Delhi';
     $('risk').textContent=s.ban?'Walk only · '+Math.ceil(s.ban)+' s':s.attention>32?'Marshal pursuit':s.attention>12?'Slow down':'';
     inputs();map($('dial'));
