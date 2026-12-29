@@ -780,6 +780,7 @@ function createPlayerView(eye,guest=null) {
 <script src="shared/part5.js"></script>
 <script src="shared/part6.js"></script>
 <script>if(location.protocol==="file:")document.write('<script src="assets/textures.js"><\/script>')</script>
+<script src="shared/webgl-fallback.js"></script>
 <script src="shared/campus-data.js"></script>
 <script>
 // The walkthrough, AR labels and map use the same names and a point on
@@ -1014,11 +1015,13 @@ let R;
 try{R=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true,stencil:true,alpha:true})}
 catch(error){
  document.getElementById('navloc').textContent='This browser could not start WebGL. Try a browser with hardware acceleration.';
+ if(window.NSUTWebGL)NSUTWebGL.unavailable();
  throw error;
 }
 R.setSize(innerWidth,innerHeight);R.setClearColor(0,1);
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.0;
 R.domElement.id='ah-world';document.body.appendChild(R.domElement);
+if(window.NSUTWebGL)NSUTWebGL.watch(R.domElement);
 const S=new THREE.Scene();S.fog=new THREE.Fog('#c9d6e0',55,1750);
 const C=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.5,9000);C.position.set(-380,320,420);
 const O=new THREE.OrbitControls(C,R.domElement);O.target.set(0,0,40);O.maxPolarAngle=Math.PI/2.05;O.enableDamping=true;
