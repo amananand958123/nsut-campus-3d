@@ -2097,6 +2097,19 @@ function buildInterior(layout) {
     for(const [x0,x1,z0,z1] of [[-half,stair.x0,.23,depth],[stair.x1,half,.23,depth],
       [stair.x0,stair.x1,.23,stair.z0],[stair.x0,stair.x1,stair.z1,depth]]) paving(x0,x1,z0,z1,floorY+storey);
     const x=(stair.x0+stair.x1)/2,width=stair.x1-stair.x0;
+    const blockSix=layout.id===12824489;
+    if(blockSix){
+      const stone=tex(256,128,(ctx,w,h)=>{
+        ctx.fillStyle='#86807a';ctx.fillRect(0,0,w,h);
+        let seed=24;
+        const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+        for(let i=0;i<4100;i++){
+          ctx.fillStyle=i%5===0?'#b9b1a6':i%3===0?'#69645f':'#979087';
+          ctx.fillRect(random()*w,random()*h,.6+random()*1.5,.6+random()*.9);
+        }
+      });
+      materials.set('stairTerrazzo',new THREE.MeshStandardMaterial({map:stone,roughness:.67}));
+    }
     function stairRail(x,start,end,bottom,rise,key=academicWing?'steel':'grain') {
       const bar=new THREE.Mesh(new THREE.BoxGeometry(.044,.046,Math.hypot(rise,end-start)),
         material(key));
@@ -2108,14 +2121,18 @@ function buildInterior(layout) {
       for(let i=0;i<(count||1);i++){
         const y=floorY+base+rise*(i+1)/(count||1);
         const z=start+(i+.5)*pitch;
-        add(academicWing?'granite':'tile',x,(floorY+y)/2,z,width,y-floorY,pitch+.004);
+        add(blockSix?'stairTerrazzo':academicWing?'granite':'tile',x,(floorY+y)/2,z,width,y-floorY,pitch+.004);
         if(count)add('dark',x,y+.006,z-pitch*.40,width,.012,.035);
-        if(academicWing&&count){
+        if(blockSix&&count){
+          const riser=rise/count;
+          add('stairTerrazzo',x,y-riser/2,z-pitch/2-.004,width,riser-.003,.012);
+        }
+        if(academicWing&&count&&!blockSix){
           // Light risers and stone nosings separate successive steps in shade.
           add('rib',x,y-rise/count/2,z-pitch/2-.005,width,rise/count-.025,.016);
           add('steel',x,y-.012,z-pitch/2-.011,width,.024,.029);
         }
-        for(const side of [-1,1])add('amber',x+side*width*.41,
+        if(!blockSix)for(const side of [-1,1])add('amber',x+side*width*.41,
           y+.006,z,academicWing?.105:.054,.010,pitch-.004);
         if(!academicWing&&i%3===0)add('rail',stair.x0+.06,y+.5,z,.035,1,.035);
       }

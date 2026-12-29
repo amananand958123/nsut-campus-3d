@@ -1350,8 +1350,8 @@ function addReferenceEntrances() {
       ['DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING','DEPARTMENT OF INFORMATION TECHNOLOGY'];
     b(sheet,0,3.933,-4.711,6.13,1.11,.073);
     board(departments,0,3.933,-4.753,6.075,1.069,'#079dcc',54);
-    const plaqueX=four?-2.84:2.84;
-    board(['BLOCK',six?'6':four?'4':'5'],plaqueX,1.744,-4.676,.726,.816,'#0069a2',347);
+    const plaqueX=four||six?-2.84:2.84;
+    board(['BLOCK',six?'6':four?'4':'5'],plaqueX,1.744,-4.704,.726,.816,six?'#343577':'#0069a2',347);
     board(['CCTV','IN OPERATION'],plaqueX,1.084,-4.677,.46,.242,'#147698',182);
     let noticeMaterial;
     const notice=(x,y,z,rot=0,w=.66,h=.87)=>{
@@ -1380,6 +1380,18 @@ function addReferenceEntrances() {
       b(enamel,2.31,1.12,-8.04,.59,.28,.62);
       b(slate,2.31,1.12,-8.36,.4,.143,.018);
       obstacles.push([...l.world(2.31,-8.04),.33]);
+    }
+    if(six){
+      // The signed phone walk shows a freestanding directory on the
+      // same side as the plaque. Centre it beyond the walk approach.
+      const x=-3.88,z=-5.24;
+      for(const u of [-.58,.58])b(slate,x+u,.98,z,.042,1.96,.044);
+      b(aluminium,x,1.55,z,1.48,1.24,.075);
+      board(['INSTRUMENTATION & CONTROL ENGINEERING',
+        'MANUFACTURING PROCESSES & AUTOMATION ENGINEERING',
+        'SCHOOL OF APPLIED SCIENCES'],x,1.55,z-.042,1.41,1.17,'#3c454b',105);
+      const p=l.world(x,z),q=l.world(x+.71,z);
+      obstacles.push([...p,.085,q[0]-p[0],q[1]-p[1]]);
     }
     // Open cross-gallery, stone seats and barred sidelights.
     const frost=plain(0x6b7775),jamb=plain(0xbab7a6);
@@ -1517,7 +1529,12 @@ function addReferenceEntrances() {
       if(kind==='seat'){
         b(w>d?plinth:cap,x,.57,z,w,.091,d);
         garden.shade(x,.13,z,w*1.24+.87,d*1.24+.87);
-        for(const i of [-1,0,1])b(granite,x+i*w*.4,.322,z+i*d*.4,w>d?.128:w-.05,.401,w>d?d-.06:.158);
+        if(six&&z>c.end-1){
+          // Squared dark-stone seating plinths flank the court opening.
+          b(granite,x,.321,z,w-.028,.414,d-.027);
+          b(cap,x,.104,z,w,.027,d);
+        }else for(const i of [-1,0,1])
+          b(granite,x+i*w*.4,.322,z+i*d*.4,w>d?.128:w-.05,.401,w>d?d-.06:.158);
         if(w>d)b(sand,x,.787,z+.26,w,.419,.145);
       }
       if(kind==='tree'){
