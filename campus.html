@@ -5591,8 +5591,8 @@ function drawIndoorRoute(layout,points,level) {
 function floorPlanTransform(layout,size,level=0){
   const [left,right,back]=InteriorLayout.bounds(layout,level);
   const mini=layout.court&&size<=200;
-  const scale=(size*(mini?.66:.78))/Math.max(right-left,back+1);
-  const base=size*(mini?.8:.89);
+  const scale=(size*(mini?.66:layout.court?.74:.78))/Math.max(right-left,back+1);
+  const base=size*(mini?.8:layout.court?.85:.89);
   // Looking into a portal, +z is ahead and +x is the viewer's left.
   return {
     scale,px:x=>size/2-x*scale,py:z=>base-z*scale,
@@ -5658,8 +5658,15 @@ function drawFloorPlan(ctx,size,level) {
         const cx=px((r.x0+r.x1)/2),cy=py((r.z0+r.z1)/2);
         ctx.fillStyle=level?'#244565':'#254e47';ctx.fillRect(cx-9*k,cy-9*k,18*k,18*k);
         ctx.fillStyle='#fff';ctx.fillText(r.letter,cx,cy+4*k);
+        // Offset entrances such as 129 must follow the actual opening in the model.
+        const [dx,dz]=r.door;
+        const alongX=dx!==r.x0&&dx!==r.x1;
+        const span=(r.doorHalf||.8)*scale;
+        ctx.fillStyle='#983f1f';
+        if(alongX)ctx.fillRect(px(dx)-span,py(dz)-1.5,2*span,3);
+        else ctx.fillRect(px(dx)-1.5,py(dz)-span,3,2*span);
       }
-      if(!level)ctx.fillText('Exit',px(l.court.exitX),py(-2.84));
+      if(!level){ctx.fillStyle='#fff';ctx.fillText('Exit',px(l.court.exitX),py(-2.84));}
     }
     if(l.hasLift&&l.upper){
       const [,z]=liftLanding(l);
@@ -5679,7 +5686,21 @@ function drawFloorPlan(ctx,size,level) {
         }
       }
       ctx.fillStyle='#fff';ctx.font='bold '+size*(l.court?.032:.07)+'px system-ui';ctx.textAlign='center';
-      ctx.fillText(level?'↓':'↑',px((x0+x1)/2),py((z0+z1)/2));
+      if(l.court&&size>=400){
+        const flights=InteriorLayout.stairParts(l).filter(part=>part.count);
+        ctx.save();
+        ctx.strokeStyle='#fff';ctx.lineWidth=1.6;ctx.lineJoin='round';
+        for(const part of flights){
+          const mid=px(((part.x0??x0)+(part.x1??x1))/2);
+          const cy=py((part.start+part.end)/2);
+          const dir=Math.sign(part.start-part.end)*(level?-1:1);
+          const length=Math.min(6,Math.abs(part.end-part.start)*scale*.37);
+          ctx.beginPath();ctx.moveTo(mid,cy-dir*length);ctx.lineTo(mid,cy+dir*length);
+          ctx.moveTo(mid-2.6,cy+dir*(length-3.5));ctx.lineTo(mid,cy+dir*length);
+          ctx.lineTo(mid+2.6,cy+dir*(length-3.5));ctx.stroke();
+        }
+        ctx.restore();
+      }else ctx.fillText(level?'↓':'↑',px((x0+x1)/2),py((z0+z1)/2));
     }
     ctx.font='600 '+size*.047+'px system-ui';ctx.textAlign='center';ctx.fillStyle='#f5f4e9';
     ctx.fillText(l.court?size<=200?l.name+'  ·  A – O':l.name+'  ·  Classrooms A – O':level?l.upperRoom:l.room,px(0),size<=200&&l.court?size*.134:size*.073,size*.92);
@@ -5702,6 +5723,11 @@ function drawFloorPlan(ctx,size,level) {
       ctx.font='12px system-ui';
       ctx.textAlign='left';
       const x=size*.05,y=size*.137;
+      if(l.court){
+        ctx.fillStyle='#983f1f';ctx.fillRect(x,y+16,13,5);
+        ctx.fillStyle='#ddece4';ctx.fillText('Door',x+18,y+23);
+        ctx.textAlign='right';ctx.fillText('Approximate layout',size-x,y-7);ctx.textAlign='left';
+      }
       ctx.fillText('2 m',x,y-7);
       ctx.strokeStyle='#ddece4';ctx.lineWidth=1.5;
       ctx.beginPath();ctx.moveTo(x,y+3);ctx.lineTo(x,y);ctx.lineTo(x+2*scale,y);ctx.lineTo(x+2*scale,y+3);ctx.stroke();
