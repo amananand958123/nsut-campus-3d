@@ -90,7 +90,10 @@ const InteriorLayout = (() => {
         const upperRoomDepth=profile.upperType==='vlsi'?4.8:profile.furnishing==='robotics'?3.85:2.7;
         const landingDepth=1.45;
         const top=profile.academicWing?clamp(depth-upperRoomDepth-landingDepth,7.95,8.35):8.35;
-        const stair=upper?{x0:-half+.25,x1:-half+2.05,z0:profile.academicWing?top-5.7:2.65,z1:top}:null;
+        // The signed Block 5 walk reaches the stair after the entrance bay.
+        // Set it back within the fitted hall pending a measured stair core.
+        const stairSetback=profile.furnishing==='computer'?.72:0;
+        const stair=upper?{x0:-half+.25,x1:-half+2.05,z0:profile.academicWing?top+stairSetback-5.7:2.65,z1:top+stairSetback}:null;
         const roomDepth = profile.type==='common'?depth-2.53:['canteen','workshop','residence'].includes(profile.type)?6.65:profile.type==='library'?5.18:4.55;
         const partition = profile.type==='auditorium' ? Math.max(2.55,depth*.234) : Math.max(2.45,depth-roomDepth);
         // In the two signed walks, the front doors look straight into
@@ -155,7 +158,7 @@ const InteriorLayout = (() => {
       {key:'classB',letter:'B',x0:exitX+1,x1:-half-.15,z0:2.40,z1:partition,door:[-half-1.36,partition],target:[-half-1.36,partition-.76]},
       {key:'classC',letter:'C',x0:left,x1:left+5.44,z0:hallEnd,z1:depth+(link?1.54:2.90),door:[left+4.23,hallEnd],target:[left+4.23,hallEnd+.76]}
     ];
-    const court={end,lab,limit,far,features,link,portal,gallery,exitX,left,hallEnd,classes};
+    const court={id,end,lab,limit,far,features,link,portal,gallery,exitX,left,hallEnd,classes};
     court.floors=[0,1].map(level=>teachingFloor(court,half,partition,level));
     for(const r of classes)r.level=0;
     classes.push(...court.floors[0].rooms);
@@ -188,7 +191,10 @@ const InteriorLayout = (() => {
       const at=(u,v)=>[cx+u*nz+(v-d/2)*nx,cz-u*nx+(v-d/2)*nz];
       const door=at(0,0);
       rooms.push({letter,key:(level?'upperClass':'class')+letter,level,
-        x0,x1,z0,z1,door,target:at(0,.79),nx,nz,w,d,at});
+        x0,x1,z0,z1,door,target:at(0,.79),nx,nz,w,d,at,
+        // Smaller teaching bays use single doors. Keep the wider paired
+        // doors at large classrooms, as seen in the signed Block 5 walk.
+        doorHalf:court.id===12821732&&w<6.5?.66:.86});
     }
     const front=[0,-1],rear=[0,1],west=[-1,0],east=[1,0];
     if(level){
@@ -253,14 +259,14 @@ const InteriorLayout = (() => {
       const a=plan.outline[i-1],b=plan.outline[i];
       const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
       const gaps=[];
-      for(const {door:[x,z]} of plan.rooms){
+      for(const {door:[x,z],doorHalf} of plan.rooms){
         const along=((x-a[0])*dx+(z-a[1])*dz)/length;
-        if(along>.86&&along<length-.86&&Math.abs((x-a[0])*dz-(z-a[1])*dx)<.001)gaps.push(along);
+        if(along>doorHalf&&along<length-doorHalf&&Math.abs((x-a[0])*dz-(z-a[1])*dx)<.001)gaps.push({along,half:doorHalf});
       }
       const at=d=>[a[0]+dx*d/length,a[1]+dz*d/length];
       let last=a;
-      for(const d of gaps.sort((a,b)=>a-b)){
-        line(last,at(d-.86));line(at(d-.86),at(d+.86),true);last=at(d+.86);
+      for(const {along,half} of gaps.sort((a,b)=>a.along-b.along)){
+        line(last,at(along-half));line(at(along-half),at(along+half),true);last=at(along+half);
       }
       line(last,b);
     }

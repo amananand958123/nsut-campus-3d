@@ -2499,6 +2499,18 @@ function buildInterior(layout) {
         }
       }
       surface(outline);
+      // Dark terrazzo borders are inset from the corridor walls. Run them
+      // along the actual plan, including the bends, instead of across rooms.
+      const area=outline.reduce((sum,a,i)=>{
+        const b=outline[(i+1)%outline.length];
+        return sum+a[0]*b[1]-a[1]*b[0];
+      },0);
+      for(let i=1;i<outline.length;i++){
+        const a=outline[i-1],b=outline[i],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+        const inset=.19*Math.sign(area)/length;
+        put('dark',(a[0]+b[0])/2-dz*inset,.006,(a[1]+b[1])/2+dx*inset,
+          Math.max(length-.32,.05),.006,.075,Math.atan2(-dz,dx));
+      }
       // Open the wall above the parapet only between the two end rooms.
       // The continuous collision boundary remains in place at waist height.
       const bays=court.link?13:7,bayWidth=2.85,edge=bays*bayWidth/2;
@@ -2581,7 +2593,7 @@ function buildInterior(layout) {
       sign(level?'Stairs & lift →':'Campus exit →','Return to main hall',bend+1.95,court.link?50.8:50.63,Math.PI/2);
       for(const [x,z] of outline.slice(1,-1))put('rib',x,1.65,z,.154,3.3,.154);
       for(const r of rooms){
-        const {w,d,nx,nz,at,letter}=r;
+        const {w,d,nx,nz,at,letter,doorHalf}=r;
         const index=letter.charCodeAt(0)-65,code=index+level*15;
         const turn=Math.atan2(nx,nz);
         const item=(key,u,h,v,width,dy,depth)=>{
@@ -2608,11 +2620,11 @@ function buildInterior(layout) {
         }
         printed(at,-.115,2.81,1.89,.46,code%5*408,Math.floor(code/5)*100,408,100);
         for(const side of [-1,1]){
-          item(accent,side*.865,1.24,0,.087,2.48,.24);
+          item('ivory',side*(doorHalf+.005),1.24,0,.074,2.48,.17);
           item('metal',side*w*.24,3.23,d/2,.24,.08,d*.64);
           item('lamp',side*w*.24,3.17,d/2,.18,.05,d*.62);
         }
-        item(accent,0,2.47,0,1.82,.09,.24);
+        item('ivory',0,2.47,0,doorHalf*2+.10,.09,.17);
         const topic=(index+level*2)%4,bw=Math.min(5.44,w-.64);
         item('trim',0,1.81,d-.12,bw,1.47,.075);
         printed(at,d-.16,1.81,bw-.10,1.36,topic%2*1024,600+Math.floor(topic/2)*212,1024,212);
@@ -2640,6 +2652,7 @@ function buildInterior(layout) {
           item('metal',0,2.712,d-.189,bw*.77,.029,.068);
         }
         // Leave cross aisles at the threshold and teaching wall.
+        const benchRows=layout.furnishing==='computer';
         const compact=d<4.6;
         const rows=compact?2:Math.max(2,Math.floor((d-3.48)/1.19)+1);
         const width=Math.min(2.91,(w-2.73)/2),seats=width>2.28?3:width>1.25?2:1;
@@ -2653,8 +2666,14 @@ function buildInterior(layout) {
             item('metal',edge,.37,v,.044,.74,.34);
             item('metal',edge,.044,v,.083,.059,.48);
           }
+          if(benchRows){
+            item('grain',u,.455,v-.50,width-.06,.062,.27);
+            item('grain',u,.684,v-.64,width-.08,.207,.059);
+            for(const end of [-1,1])item('metal',u+end*(width/2-.14),.322,v-.58,.046,.644,.058);
+          }
           for(let k=0;k<seats;k++){
             const seat=u+((k+.5)/seats-.5)*width;
+            if(benchRows)continue;
             item('birch',seat,.453,v-.54,.448,.056,.401);
             item(accent,seat,.737,v-.737,.443,.326,.053);
             for(const m of [-1,1])item('metal',seat+m*.174,.39,v-.711,.033,.78,.033);
