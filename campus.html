@@ -2200,7 +2200,9 @@ function buildInterior(layout) {
         for(const edge of [x0+.06,x1-.06]){
           for(const height of (stair.split?[.29,.5,.71,.96]:[.53,.96]))stairRail(edge,start,end,floorY+base+height,rise);
           const posts=Math.max(1,Math.ceil(Math.abs(end-start)/.62));
-          for(let i=0;i<posts;i++){
+          // Support both ends, including the outside corners of the half landing.
+          for(let i=0;i<=posts;i++){
+            if(i===posts&&stair.split&&count&&end===stair.turn)continue;
             const t=i/posts;
             add('metal',edge,floorY+base+rise*t+.48,start+(end-start)*t,.046,.96,.048);
           }
@@ -2757,14 +2759,9 @@ function buildInterior(layout) {
           for(let i=1;i<8;i++)item('panel',shift+lintel*(i/8-.5),2.65,-.123,.008,.31,.006);
           printed(portal,-.131,2.65,.32,.185,col,row,128,100);
           if(r.referenceRoom==='129'){
-            for(const side of [-1,1]){
-              item('charcoal',shift+side*.065,1.14,-.106,.029,.181,.052);
-            }
-            item('charcoal',shift,.941,-.111,.393,.039,.043);
-            item('charcoal',shift,.883,-.121,.073,.094,.039);
-          }
-          const side=r.referenceRoom==='115'?1:-1;
-          printed((u,v)=>portal(u+side*(doorHalf+.312),v),-.151,1.69,.58,.253,col+128,row,280,100);
+            // 134810 03:59. The signed right leaf swings inward with its notice.
+            printed(u=>portal(-doorHalf-.016,doorHalf*.53-u),0,1.93,.45,.339,col+128,row,280,100);
+          }else printed((u,v)=>portal(u+doorHalf+.312,v),-.151,1.69,.58,.253,col+128,row,280,100);
         }else printed(portal,-.115,2.81,1.89,.46,code%5*408,Math.floor(code/5)*100,408,100);
         for(const side of [-1,1]){
           item('ivory',shift+side*(doorHalf+.005),1.24,0,.074,2.48,.17);
@@ -2825,7 +2822,15 @@ function buildInterior(layout) {
         if(r.referenceRoom){
           // Fold both leaves into the room, keeping the full door width clear.
           for(const side of [-1,1]){
-            item('ivory',shift+side*(doorHalf+.055),1.09,doorHalf/2+.08,.072,2.18,doorHalf);
+            const leaf=shift+side*(doorHalf+.055);
+            item('ivory',leaf,1.212,doorHalf/2+.08,.072,2.386,doorHalf);
+            if(r.referenceRoom==='129'){
+              const face=leaf-side*.062;
+              item('charcoal',face,1.14,doorHalf-.006,.043,.181,.029);
+              item('charcoal',face,.941,doorHalf-.018,.043,.039,.181);
+              if(side<0)item('charcoal',face,.89,doorHalf+.015,.043,.075,.059);
+              continue;
+            }
             item('steel',shift+side*(doorHalf-.048),1.15,doorHalf-.05,.038,.273,.041);
             for(const h of [1.03,1.27])item('steel',shift+side*doorHalf,h,doorHalf-.05,.105,.033,.035);
           }
