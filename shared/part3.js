@@ -1230,10 +1230,20 @@ function addReferenceEntrances() {
       for(const u of [-1.53,1.53])block(g,sill,x+u,1.76,front-.025,.055,1.08,.065);
       awning(x,2.64,front+.02,3.52);
     }
-    for(const x of [-2.90,-2.03,-1.15]){
-      block(g,glass,x,1.75,front-.085,.83,.96,.04);
-      block(g,sill,x+.425,1.75,front-.045,.033,.98,.055);
+    for(const x of [-1.88,1.88]){
+      for(const h of [1.292,2.245])block(g,slab,x,h,front+.022,3.06,.033,.113);
+      for(const side of [-1,1]){
+        const u=x+side*1.077;
+        block(g,glass,u,1.773,front+.017,.827,.89,.037);
+        for(const edge of [-.425,.425])block(g,sill,u+edge,1.77,front+.05,.043,.94,.055);
+        block(g,opening,u-side*.359,1.704,front+.063,.024,.178,.032);
+        block(g,slab,u-.22,1.896,front+.039,.018,.63,.009);
+      }
     }
+    for(const u of [2.58,3.43])block(g,opening,u,.57,front+.714,.053,1.04,.053);
+    block(g,slab,3.005,1.101,front+.714,1.09,.062,.5);
+    block(g,opening,3.005,.4,front+.714,.87,.036,.037);
+    obstacles.push([-153.75-3.005,128+front+.714,.253,.31,0]);
     awning(-w/2-.02,2.64,.04,2.10,-Math.PI/2);
     const tins=[red,sill,mat(0xe5af33),mat(0x5c925c)];
     for(const x of [-1.88,1.88]){
@@ -1241,15 +1251,19 @@ function addReferenceEntrances() {
         block(g,slab,x,1.32+j*.29,front-.018,2.94,.031,.13);
         for(let k=0;k<12;k++)block(g,tins[(j+k)%4],x+(k-5.5)*.228,1.44+j*.29,front-.027,.135,.19,.091);
       }
-      for(const dx of [-.97,.36])block(g,sill,x+dx,1.74,front+.039,.04,.98,.036);
+      block(g,sill,x-.591,1.76,front+.066,.03,.975,.04);
     }
-    panel(2.91,1.73,front+.067,.62,.54,'#315a3e',['JUICE','MENU']);
+    panel(2.91,1.73,front+.093,.62,.54,'#315a3e',['JUICE','MENU']);
     block(g,glass,-w/2,1.76,0,.042,1.06,2.21);
     block(g,sill,-w/2-.04,1.74,0,.06,1.08,.056);
     panel(-1.88,.88,front+.014,2.70,.43,'#315a3e',['MOTHER DAIRY']);
     panel(1.88,.72,front+.014,2.92,.77,'#a62021',['Safal','Fresh Juice']);
-    block(g,red,.26,1.67,front+.027,.39,1.43,.04);
-    for(let i=0;i<14;i++)block(g,sill,.26,1.13+i*.083,front+.050,.28,.018,.01);
+    block(g,red,.02,1.58,front+.33,.585,1.62,.043);
+    panel(.02,2.242,front+.362,.54,.206,'#9d2724',['MENU']);
+    for(let i=0;i<14;i++){
+      block(g,sill,-.044,.951+i*.083,front+.358,.285-(i%3)*.048,.014,.01);
+      block(g,sill,.196,.951+i*.083,front+.358,.055,.014,.01);
+    }
     // Collision follows the full joined building and leaves the tiled apron accessible.
     for(const z of [-.97,0,.97])obstacles.push([-153.75,128+z,.47,w/2-.45,0]);
     bakeDetails(g);flyOccluders.push(g);
@@ -1311,7 +1325,15 @@ function addReferenceEntrances() {
       // Parking-side cream lattice with a fixed transom. The centre lane
       // follows the existing side-door collision and sloping threshold.
       const u=c.exitX;
-      const cream=plain(0xe3debd);
+      const cream=plain(0xf0e4c8);
+      b(headM,u+.98,3.34,-.624,.18,.21,.09);
+      for(let j=-11;j<=11;j++)b(slate,u+j*.242,3.51,-.597,.011,.19,.015);
+      const ramp=b(granite,u,.084,-.88,1.63,.04,1.12);
+      ramp.rotation.x=-.036;
+      for(const sign of [-1,1]){
+        b(cream,u+sign*.868,1.37,-.65,.055,2.54,.083);
+        b(cream,u+sign*1.72,1.64,-.65,.061,3.09,.08);
+      }
       b(brick,u,3.58,-.47,5.78,.8,.18);
       b(trim,u,3.51,-.57,5.8,.19,.045);
       for(const sign of [-1,1]){
@@ -1333,6 +1355,7 @@ function addReferenceEntrances() {
       b(cream,u,3.16,-.615,3.51,.065,.08);
       b(cream,u,2.63,-.615,1.77,.077,.09);
       pavingAt(g,u,-1.78,5.62,3.37);
+      garden.shade(u,.106,-.58,3.38,1.18);
     }
     // Portal seen from the campus walk. Narrow pale plinths return as seats.
     pavingAt(g,0,-2.53,6.16,4.93);
@@ -1342,10 +1365,11 @@ function addReferenceEntrances() {
       if(four)b(slate,side*1.16,.098,-2.48,.19,.01,4.5);
       if(!four&&!six){
         // Wall-mounted condensing units and grilles flank the CSE porch.
-        const u=side*3.76;
-        b(sand,u,2.28,-.837,.81,.62,.55);
-        b(slate,u,2.28,-1.117,.57,.51,.039);
-        for(let j=-3;j<=3;j++)b(aluminium,u,2.28+j*.065,-1.148,.55,.024,.04);
+        const u=side*3.76,ac=side*5.92;
+        b(sand,ac,2.36,-.837,.84,.61,.55);
+        b(slate,ac,2.36,-1.117,.57,.51,.039);
+        for(let j=-3;j<=3;j++)b(aluminium,ac,2.36+j*.065,-1.148,.55,.024,.04);
+        for(const dx of [-.285,.285])b(slate,ac+dx,2.022,-.79,.048,.048,.71);
         for(let i=0;i<3;i++)garden.bush(u,.56+i*.565,-6.02,.55-.09*i,.61,.51,0x30503b);
       }
       b(plinth,side*1.54,.096,-8.28,.22,.013,6.6);
@@ -1412,7 +1436,33 @@ function addReferenceEntrances() {
       // Pink-grey stone within the covered approach seen at 00:17 in the Block 6 walk.
       const porchStone=new THREE.MeshStandardMaterial(mapped('stone',2.7,2.1,.23));
       porchStone.color.setRGB(1.05,.79,.75);
-      b(porchStone,0,.087,-2.25,5.42,.020,4.24);
+      // Separate stone courses catch the daylight at the lip of the canopy.
+      const grey=plain(0x827e77),rose=plain(0x976d62);
+      for(let j=0;j<6;j++){
+        const z=-.49-j*.756;
+        b(porchStone,0,.089,z,4.79,.021,.748);
+        for(const sign of [-1,1]){
+          b(grey,sign*1.16,.102,z,.144,.009,.748);
+          b(rose,sign*2.31,.102,z,.105,.009,.748);
+        }
+      }
+      garden.shade(0,.111,-.83,6.74,5.68);
+      if(six){
+        const soil=plain(0x685441);
+        b(soil,-4.42,.077,-6.32,2.28,.06,2.08);
+        b(grey,-3.22,.101,-6.31,.095,.114,2.31);
+        for(let i=0;i<7;i++)garden.bush(-4.79+i*.205,.33,-6.76+.15*Math.sin(i*2),.36,.34,.41,i%2?0x536332:0x627a40);
+        const x=-2.69,z=-7.39,bin=plain(0x479665);
+        b(bin,x,.53,z,.54,.94,.53);
+        b(bin,x,1.109,z,.6,.33,.58);
+        b(slate,x,1.117,z-.302,.39,.19,.021);
+        b(sand,x,.56,z-.273,.21,.17,.016);
+        obstacles.push([...l.world(x,z),.34]);
+      }else{
+        b(brick,0,3.29,-4.76,6.33,.17,.32);
+        b(slate,0,3.19,-4.77,6.33,.042,.31);
+        for(const side of [-1,1])b(trim,side*3.94,3.88,-4.72,1.7,.21,.045);
+      }
     }
     b(plain(0xaca18c),0,3.17,-2.37,9.56,.22,4.7);
     b(brick,0,3.68,-4.27,9.54,1.42,.84);
@@ -1829,8 +1879,10 @@ function addReferenceEntrances() {
       if(m.material.isMeshBasicMaterial||m.material===headM)return 1;
       if(p.y>3.43)return n.y<-.5?.57:1;
       if(p.z<-.05){
-        const shelter=Math.max(0,Math.min(1,(p.z+4.76)/3.2));
-        return (n.y<-.5?.48:.93)*(1-.73*shelter);
+        // The shallow parking grille has sky exposure even at its outer face.
+        const side=l.court.link&&Math.abs(p.x-l.court.exitX)<3;
+        const shelter=side?.28:Math.max(0,Math.min(1,(p.z+4.76)/3.2));
+        return (n.y<-.5?.40:.93)*(1-.78*shelter);
       }
       if(p.z<l.court.end-.4)return n.y<-.5?.47:.55+.23*Math.min(1,Math.abs(p.z-10)/9);
       return n.y<-.5?.65:1;
@@ -2395,7 +2447,8 @@ function addNorthGate(gate){
     for(const offset of [-.44,.44])box(sandstone,u+offset,3.43,0,.3,.62,1.18);
     box(sandstone,u,3.85,0,1.18,.22,1.18);
     for(let y=.44;y<3.1;y+=.44)
-      box(joints,u,y,.591,1.16,.013,.009);
+      box(joints,u,y,.594,1.16,.018,.012);
+    for(let j=0;j<7;j++)box(joints,u+(j%2?.22:-.21),.22+.44*j,.594,.014,.43,.012);
   }
   const width=gate.w*.35,center=(width-gate.w)/2;
   for(const [cx,cz,w,angle] of [[center,0,width,0],[gate.w/2,-.83,1.65,Math.PI/2]]){
@@ -2411,16 +2464,24 @@ function addNorthGate(gate){
   }
   const yellow=new THREE.MeshStandardMaterial({color:0xe1b33d,roughness:.78});
   for(const side of [-1,1]){
-    const u=side*(post+1.85);
+    const u=-post-(side===1?1.83:4.25);
+    box(yellow,u,.657,.83,2.23,.32,.05);
+    for(let i=0;i<9;i++)box(steel,u-1+i*.25,.351,.83,.015,.44,.024);
+    for(const dx of [-.938,.938]){
+      box(steel,u+dx,.121,.83,.145,.137,.117);
+      box(yellow,u+dx,.179,.83,.062,.055,.36);
+    }
     for(const h of [.38,1.07])box(yellow,u,h,.83,2.32,.061,.056);
     for(const dx of [-1.1,0,1.1])box(yellow,u+dx,.57,.83,.058,1.1,.065);
     const c=Math.cos(angle),s=Math.sin(angle);
     obstacles.push([x+c*u+s*.83,y+s*u-c*.83,.055,c*1.16,s*1.16]);
-    for(let j=0;j<13;j++)box(steel,side*(post+3.05+j*.16),.87,0,.028,1.74,.028);
-    for(const h of [.21,1.62])box(steel,side*(post+4),h,0,2,.039,.045);
+    const fence=side*(post+(side>0?1.68:4.08));
+    for(let j=-6;j<=6;j++)box(steel,fence+j*.158,.912,.458,.028,1.74,.028);
+    obstacles.push([x+c*fence+s*.458,y+s*fence-c*.458,.043,c*.96,s*.96]);
+    for(const h of [.21,1.62])box(steel,fence,h,.458,2,.039,.045);
   }
   const signX=-post-1.75;
-  box(sandstone,signX,.88,0,2.3,1.76,.47);
+  box(sandstone,signX,1.03,0,2.3,2.06,.47);
   const face=tex(512,256,(ctx,w,h)=>{
     ctx.fillStyle='#3c515b';ctx.fillRect(0,0,w,h);
     ctx.strokeStyle='#d3d7cc';ctx.lineWidth=6;ctx.strokeRect(9,9,w-18,h-18);
@@ -2429,7 +2490,7 @@ function addNorthGate(gate){
     ctx.fillText('NORTH GATE',w/2,203,w-34);
   });
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.16,1.08),new THREE.MeshBasicMaterial({map:face}));
-  sign.position.set(signX,1.55,.251);group.add(sign);
+  sign.position.set(signX,1.68,.492);group.add(sign);
   obstacles.push(...gateFootprints(gate));
   obstacles.push([x+Math.cos(angle)*signX,y+Math.sin(angle)*signX,.25,Math.cos(angle)*1.15,Math.sin(angle)*1.15]);
   bakeDetails(group);

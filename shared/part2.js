@@ -97,8 +97,8 @@ const InteriorLayout = (() => {
         if(feature.id===12821732&&stair){
           stair.x1=-2.65;
           stair.split=(stair.x0+stair.x1)/2;
-          stair.turn=stair.z0+2.88;
-          stair.z1=stair.turn+1.45;
+          stair.turn=stair.z0+1.45;
+          stair.z1=stair.turn+2.88;
         }
         const roomDepth = profile.type==='common'?depth-2.53:['canteen','workshop','residence'].includes(profile.type)?6.65:profile.type==='library'?5.18:4.55;
         const partition = profile.type==='auditorium' ? Math.max(2.55,depth*.234) : Math.max(2.45,depth-roomDepth);
@@ -217,12 +217,14 @@ const InteriorLayout = (() => {
       const w=nx?z1-z0:x1-x0,d=nx?x1-x0:z1-z0;
       const cx=(x0+x1)/2,cz=(z0+z1)/2;
       const at=(u,v)=>[cx+u*nz+(v-d/2)*nx,cz-u*nx+(v-d/2)*nz];
-      const door=at(0,0);
+      // Keep the furniture centred. Only the signed doorway shifts towards the landing.
+      const offset=court.id===12821732&&level&&letter==='A'?cx+7.22:0;
+      const door=at(offset,0);
       rooms.push({letter,key:(level?'upperClass':'class')+letter,level,
-        x0,x1,z0,z1,door,target:at(0,.79),nx,nz,w,d,at,
+        x0,x1,z0,z1,offset,door,target:at(0,offset?.93:.79),nx,nz,w,d,at,
         // Smaller teaching bays use single doors. Keep the wider paired
         // doors at large classrooms, as seen in the signed Block 5 walk.
-        doorHalf:court.id===12821732&&w<6.5?.66:.86});
+        doorHalf:court.id===12821732&&w<6.5&&!(level&&letter==='C')?.66:.86});
     }
     const front=[0,-1],rear=[0,1],west=[-1,0],east=[1,0];
     if(level){
@@ -383,9 +385,9 @@ const InteriorLayout = (() => {
     const {z0,z1}=stair;
     if(!academicWing)return [{start:z0,end:z1,base:0,rise:storey,count:steps}];
     if(stair.split)return [
-      {start:z0,end:stair.turn,base:0,rise:storey/2,count:10,x0:stair.split,x1:stair.x1},
-      {start:stair.turn,end:z1,base:storey/2,rise:0,count:0,x0:stair.x0,x1:stair.x1},
-      {start:stair.turn,end:z0,base:storey/2,rise:storey/2,count:10,x0:stair.x0,x1:stair.split}
+      {start:z1,end:stair.turn,base:0,rise:storey/2,count:10,x0:stair.split,x1:stair.x1},
+      {start:stair.turn,end:z0,base:storey/2,rise:0,count:0,x0:stair.x0,x1:stair.x1},
+      {start:stair.turn,end:z1,base:storey/2,rise:storey/2,count:10,x0:stair.x0,x1:stair.split}
     ];
     const count=9,landing=.90;
     const start=z0+(z1-z0-landing)*count/steps,end=start+landing;
@@ -495,15 +497,17 @@ const InteriorLayout = (() => {
       const guard=layout.academicWing?'stairGuard':'rail';
       add(stair.x0+.03,stair.x0+.09,stair.z0,stair.z1,floorY,floorY+storey+1.08,guard);
       add(stair.x1-.07,stair.x1+.07,stair.z0,stair.z1,floorY,floorY+storey-.17,layout.academicWing?'stairGuard':'stair');
-      add(stair.x0,stair.x1,stair.z1-.03,stair.z1+.07,floorY,floorY+storey-.08,'stair');
+      const back=stair.split?stair.z0:stair.z1;
+      add(stair.x0,stair.x1,back-.03,back+.07,floorY,floorY+storey-.08,'stair');
       add(stair.x1-.07,stair.x1+.07,stair.z0,stair.z1,floorY+storey,floorY+storey+.94,guard);
       if(stair.split){
         const {x0,x1,split,turn,z0,z1}=stair;
-        add(split-.035,split+.035,z0,turn,floorY,floorY+storey+.98,guard);
-        add(x0,x1,z1-.03,z1+.06,floorY+storey-.08,floorY+storey+.98,guard);
-        add(x0,split,z0-.04,z0+.04,floorY,floorY+storey-.18,'stair');
+        add(split-.035,split+.035,turn,z1,floorY,floorY+storey+.98,guard);
+        add(x0,x1,z0-.03,z0+.06,floorY+storey-.08,floorY+storey+.98,guard);
+        add(x0,split,z1-.04,z1+.04,floorY,floorY+storey-.18,'stair');
       }
-      add(stair.split||stair.x0,stair.x1,stair.z0-.07,stair.z0+.07,floorY+storey,floorY+storey+.94,guard);
+      const lip=stair.split?stair.z1:stair.z0;
+      add(stair.split||stair.x0,stair.x1,lip-.07,lip+.07,floorY+storey,floorY+storey+.94,guard);
       doorway(upperPartition,layout.upperDoor,upperHalf,floorY+storey,floorY+2*storey-.16);
     }
     if(recreation){
@@ -529,7 +533,7 @@ const InteriorLayout = (() => {
     if (!s) return floorY;
     if(x>=s.x0 && x<s.x1 && z>=s.z0 && z<s.z1){
       if(s.split){
-        const progress=clamp((z-s.z0)/(s.turn-s.z0),0,1);
+        const progress=clamp((s.z1-z)/(s.z1-s.turn),0,1);
         return floorY+storey*(x<s.split?1-progress/2:progress/2);
       }
       const {start,end,base,rise}=stairParts(layout).find(part=>z<part.end);
@@ -657,7 +661,7 @@ const InteriorLayout = (() => {
   }
 
   function stairLanding(s,level){
-    if(s.split)return [(s.split+(level?s.x0:s.x1))/2,s.z0-.42];
+    if(s.split)return [(s.split+(level?s.x0:s.x1))/2,s.z1+.51];
     return [(s.x0+s.x1)/2,level?s.z1+.34:s.z0-.38];
   }
   function floorRoute(l,obstacles,from,destination,level) {
