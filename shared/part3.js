@@ -1444,7 +1444,14 @@ function addReferenceEntrances() {
     b(sand,0,3.274,c.end-.29,c.gallery*2+.03,.298,.725);
     for(const z of (six?[4.08,6.97,8.43,13,15.1,17.2,19.3,21.4]:[4.08,7.45,9.43,14.04,c.end-2.26])){
       const span=six?(z<13?8.96:z<c.portal?2.78:8.24):Math.abs(z-14)<1?14:10.94;
-      b(sand,0,3.265,z,span,.294,.197);
+      // Split the gallery beam at the stairwell. The soffit must not
+      // cross the player's headroom as they approach the upper landing.
+      const stair=l.stair;
+      const spans=stair&&z+.10>stair.z0&&z-.10<stair.z1
+        ?[[-span/2,Math.min(span/2,stair.x0-.06)],[Math.max(-span/2,stair.x1+.06),span/2]]
+        :[[-span/2,span/2]];
+      for(const [left,right] of spans)if(right>left)
+        b(sand,(left+right)/2,3.265,z,right-left,.294,.197);
       b(headM,0,3.096,z,.14,.045,.132);
     }
     // The side paths return behind the tree. The low brick edges keep
