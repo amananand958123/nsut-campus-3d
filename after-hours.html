@@ -6989,6 +6989,14 @@ for(const {center,r} of campusBays)finalPaving.push([center,center,r]);
 function gateFootprints(g){
  const [x,y]=P(g.c),[dx,dy]=g.d,W=g.w,ps=g.name?1.2:.6;
  const nx=-dy,ny=dx,inn=(nx*-x+ny*-y)>0?1:-1;
+ if(g.name==='NSUT North Gate'){
+  const {angle}=northGatePose(g),ax=Math.cos(angle),ay=Math.sin(angle);
+  return [
+   ...[-1,1].map(side=>[x+ax*side*(W+ps)/2,y+ay*side*(W+ps)/2,ps*.52]),
+   northGatePanel(g),
+   [x+ax*W/2+ay*.83,y+ay*W/2-ax*.83,.065,ay*.83,-ax*.83]
+  ];
+ }
  return [-1,1].flatMap(side=>[
   [x+dx*side*(W+ps)/2,y+dy*side*(W+ps)/2,ps*.52],
   [x+dx*side*(W/2-.1)+nx*inn*W/4,y+dy*side*(W/2-.1)+ny*inn*W/4,.065,nx*W/4,ny*W/4]
@@ -7038,6 +7046,7 @@ if(!treesFitted)pts=pts.filter(t=>!onFashionApron(t.x,t.y)&&Math.hypot(t.x-6.78,
   beds.receiveShadow=true;beds.name='Parking tree wells';S.add(spatialBatch(beds,175));
  }
 }
+clearNorthGateSign(pts,GATES.find(g=>g.name==='NSUT North Gate'));
 const stems=new Map(),bucket=(x,y)=>Math.floor(x/5)+','+Math.floor(y/5);
 for(const {x,y} of pts.concat({x:-55.1,y:-128.4})){
  for(const dx of [-.5,.5])for(const dy of [-.5,.5]){
@@ -7712,6 +7721,7 @@ addResidentialFrontages();
  const sign=n=>{const tx2=tex(512,96,(g,w,h)=>{g.fillStyle='#1d3557';g.fillRect(0,0,w,h);g.fillStyle='#f4efe2';g.font='bold 44px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(n.toUpperCase(),w/2,h/2+2,w-22)});
   return new THREE.MeshStandardMaterial({map:tx2,roughness:.6})};
  for(const G of GATES){const[x,y]=P(G.c),[dx,dy]=G.d,ry=Math.atan2(dy,dx),W=G.w;
+  if(G.t==='gate'&&G.name==='NSUT North Gate'){addNorthGate(G);continue}
   if(G.t==='gate'){const big=!!G.name,ph=big?5:2.6,ps=big?1.2:.6;
    for(const s of[-1,1])add(new THREE.BoxGeometry(ps,ph,ps),pilM,x+dx*s*(W/2+ps/2),ph/2,-(y+dy*s*(W/2+ps/2)),ry),add(new THREE.BoxGeometry(ps+.2,.2,ps+.2),capM,x+dx*s*(W/2+ps/2),ph+.1,-(y+dy*s*(W/2+ps/2)),ry);
    // leaves swung open toward the campus centre, resting against each pillar

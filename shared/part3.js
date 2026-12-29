@@ -1153,47 +1153,70 @@ function addReferenceEntrances() {
     flyOccluders.push(g);
   }
 
-  // Mother Dairy & Safal booths on the Bhaskara Hostel – APJ corner
-  function addCampusBooth(name,cx,cy,wallHex,accentHex,roofHex,title,subtitle,crates,ry=0){
+  // Field photos and the 13:31–13:33 walk show one building with two counters.
+  {
     const g=new THREE.Group();
-    g.position.set(cx,0,-cy);g.rotation.y=ry;S.add(g);
-    g.name=name;
+    g.position.set(-153.75,0,-128);g.rotation.y=Math.PI;g.name='Mother Dairy and Safal';S.add(g);
     const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
-    const wall=mat(wallHex,.88),accent=mat(accentHex,.78),roofM=mat(roofHex,.55);
-    const slab=mat(0x929999,.95),counter=mat(0xe6e8e9,.5),glassM=mat(0x3a4d55,.25);
-    const w=3.6,d=2.8,h=2.55;
-    block(g,slab,0,.06,0,w+1.1,.12,d+1.3);
-    block(g,wall,0,h/2+.12,0,w,h,d);
-    block(g,accent,0,.52,d/2+.02,w+.04,.72,.06);
-    block(g,glassM,0,1.62,d/2+.02,2.2,.95,.05);
-    block(g,counter,0,1.12,d/2+.22,2.35,.08,.42);
-    block(g,roofM,0,h+.22,0,w+.55,.22,d+.65);
-    const sm=tex(512,160,(ctx,tw,th)=>{
-      ctx.fillStyle=accentHex;ctx.fillRect(0,0,tw,th);
-      ctx.lineWidth=8;ctx.strokeStyle='#ffffff';ctx.strokeRect(10,10,tw-20,th-20);
-      ctx.fillStyle='#ffffff';ctx.font='900 62px system-ui';ctx.textAlign='center';
-      ctx.fillText(title,tw/2,84,tw-40);
-      ctx.font='600 34px system-ui';
-      ctx.fillText(subtitle,tw/2,132,tw-40);
+    const plaster=mat(0xd7d4c5),sill=mat(0xe0ded2),slab=mat(0x929997);
+    const opening=mat(0x29302c),glass=mat(0x59716e,.35),red=mat(0xa62021);
+    const w=7.65,d=2.8,front=d/2;
+    block(g,slab,0,.06,.33,w+.75,.12,d+1.42);
+    block(g,plaster,0,1.48,-front+.10,w,2.72,.20);
+    block(g,plaster,0,.66,0,w,1.08,d);
+    block(g,plaster,0,2.58,0,w,.54,d);
+    block(g,plaster,0,2.86,0,w+.18,.14,d+.16);
+    for(const x of [-3.72,0,3.72])block(g,plaster,x,1.76,0,.21,1.12,d);
+
+    const awningMap=tex(512,32,(ctx,width,height)=>{
+      for(let i=0;i<24;i++){
+        ctx.fillStyle=i%2?'#f1ecda':'#276447';
+        ctx.fillRect(i*width/24,0,Math.ceil(width/24),height);
+      }
     });
-    const signMesh=new THREE.Mesh(new THREE.PlaneGeometry(2.7,.72),new THREE.MeshStandardMaterial({
-      map:sm,emissive:0xffffff,emissiveMap:sm,emissiveIntensity:.22,roughness:.75
-    }));
-    signMesh.position.set(0,h-.05,d/2+.26);g.add(signMesh);
-    if(crates){
-      const crateColors=[0x2e8b57,0xe07a24,0xd93829,0xe6b822];
-      for(let k=0;k<4;k++){
-        block(g,mat(crateColors[k],.82),-1.05+k*.70,.32,d/2+.42,.52,.36,.44);
+    const canvas=new THREE.MeshStandardMaterial({map:awningMap,roughness:1,side:THREE.DoubleSide});
+    function awning(x,y,z,width,rotation=0){
+      const group=new THREE.Group();group.position.set(x,y,z);group.rotation.y=rotation;g.add(group);
+      const profile=[[0,0],[.25,-.055],[.48,-.20],[.67,-.43],[.69,-.55]];
+      for(let i=1;i<profile.length;i++){
+        const [z0,y0]=profile[i-1],[z1,y1]=profile[i];
+        const panel=new THREE.Mesh(new THREE.PlaneGeometry(width,Math.hypot(y1-y0,z1-z0)),canvas);
+        panel.position.set(0,(y0+y1)/2,(z0+z1)/2);
+        panel.rotation.x=-Math.atan2(z1-z0,y0-y1);
+        panel.castShadow=panel.receiveShadow=true;group.add(panel);
       }
     }
-    obstacles.push([cx,cy,.35,w/2-.2,0]);
-    obstacles.push([cx,cy-1.1,.35,w/2-.2,0]);
-    obstacles.push([cx,cy+1.1,.35,w/2-.2,0]);
-    bakeDetails(g);
-    flyOccluders.push(g);
+    function panel(x,y,z,width,height,background,lines){
+      const map=tex(512,256,(ctx,w,h)=>{
+        ctx.fillStyle=background;ctx.fillRect(0,0,w,h);
+        ctx.fillStyle='#ffefb9';ctx.textAlign='center';ctx.textBaseline='middle';
+        lines.forEach((line,i)=>{
+          ctx.font='bold '+(i===0?79:51)+'px Arial';
+          ctx.fillText(line,w/2,(i+.5)*h/lines.length,w-30);
+        });
+      });
+      const m=new THREE.Mesh(new THREE.PlaneGeometry(width,height),new THREE.MeshBasicMaterial({map}));
+      m.position.set(x,y,z);g.add(m);
+    }
+    for(const x of [-1.88,1.88]){
+      block(g,opening,x,1.75,front-.13,3.05,1.06,.08);
+      block(g,sill,x,1.20,front+.10,3.18,.10,.43);
+      for(const u of [-1.53,1.53])block(g,sill,x+u,1.76,front-.025,.055,1.08,.065);
+      awning(x,2.64,front+.02,3.52);
+    }
+    for(const x of [-2.90,-2.03,-1.15]){
+      block(g,glass,x,1.75,front-.085,.83,.96,.04);
+      block(g,sill,x+.425,1.75,front-.045,.033,.98,.055);
+    }
+    awning(-w/2-.02,2.64,.04,2.10,-Math.PI/2);
+    panel(-1.88,.88,front+.014,2.70,.43,'#315a3e',['MOTHER DAIRY']);
+    panel(1.88,.72,front+.014,2.92,.77,'#a62021',['Safal','Fresh Juice']);
+    block(g,red,.26,1.67,front+.027,.39,1.43,.04);
+    for(let i=0;i<14;i++)block(g,sill,.26,1.13+i*.083,front+.050,.28,.018,.01);
+    // Collision follows the full joined building and leaves the tiled apron accessible.
+    for(const z of [-.97,0,.97])obstacles.push([-153.75,128+z,.47,w/2-.45,0]);
+    bakeDetails(g);flyOccluders.push(g);
   }
-  addCampusBooth('Mother Dairy',-156.5,128.0,'#f3f6f8','#0b5fb8','#09498f','MOTHER DAIRY','Milk & Dairy Booth',false,Math.PI);
-  addCampusBooth('Safal',-151.0,128.0,'#f5f7ee','#1d7a3c','#2e8b4e','SAFAL','Fruits & Vegetables',true,Math.PI);
 
   // Match the visible materials and silhouettes at the existing entrances.
   // The reference videos are used for observation only.
@@ -1266,7 +1289,7 @@ function addReferenceEntrances() {
       for(let j=-4;j<=4;j++)b(graphite,side*4.67,1.83+j*.172,-.524,2.36,.022,.034);
       for(const j of [-1,0,1])b(aluminium,side*4.67+j*1.14,1.82,-.536,.042,1.51,.06);
       // Slender concertina grille beside the two swinging leaves.
-      const folds=four?5:six?7:11;
+      const folds=four?5:six?12:11;
       for(let j=0;j<folds;j++){
         const u=side*(1.53+j*.105);
         b(sheet,u,1.38,-.409,.046,2.65,.048);
@@ -1277,6 +1300,12 @@ function addReferenceEntrances() {
         }
       }
       b(sand,side*1.41,1.38,-.34,.105,2.68,.13);
+      if(six){
+        // Cream frame around each folded grille and a dark stone sill.
+        const grilleWidth=1.29,center=side*(1.48+grilleWidth/2);
+        for(const h of [.16,2.69])b(aluminium,center,h,-.456,grilleWidth,.054,.074);
+        b(aluminium,side*2.77,1.43,-.456,.065,2.57,.078);
+      }
       garden.shade(side*2.57,.104,-2.67,2.18,6.1);
       garden.shade(side*2.78,.105,-4.4,2.54,2.58);
       b(brick,side*4.28,2.09,-porch,.28,4.18,.53);
@@ -1296,6 +1325,12 @@ function addReferenceEntrances() {
       obstacles.push([...l.world(tx,-5.72),.29]);
     }
     b(slate,0,.094,-4.78,2.45,.012,.117);
+    if(six){
+      // Pink-grey stone within the covered approach seen at 00:17 in the Block 6 walk.
+      const porchStone=new THREE.MeshStandardMaterial(mapped('stone',2.7,2.1,.23));
+      porchStone.color.setRGB(1.05,.79,.75);
+      b(porchStone,0,.087,-2.25,5.42,.020,4.24);
+    }
     b(sand,0,3.17,-2.37,9.56,.22,4.7);
     b(brick,0,3.68,-4.27,9.54,1.42,.84);
     b(brick,0,4.42,-2.28,9.54,.25,4.32);
@@ -2181,6 +2216,80 @@ function residentialHeight(x,y){
 
 // The Main Gate planting islands and the west return are drawn from the OSM
 // wall and lawns. Cladding, sign height and fence spacing follow the photo.
+// North Gate field photos show separate sandstone piers and a low side sign.
+function northGatePose(gate){
+  const [x,y]=P(gate.c),[dx,dy]=gate.d;
+  const inward=(-dy*-x+dx*-y)>0?1:-1;
+  const angle=Math.atan2(dy*inward,dx*inward);
+  return {x,y,angle};
+}
+
+function clearNorthGateSign(trees,gate){
+  const {x,y,angle}=northGatePose(gate),ux=Math.cos(angle),uy=Math.sin(angle);
+  for(const tree of trees){
+    const dx=tree.x-x,dy=tree.y-y,u=dx*ux+dy*uy,v=dx*uy-dy*ux;
+    // Keep the roadside cluster, moving the two foreground crowns away from the sign.
+    if(u> -5&&u< -3&&v>1&&v<6){
+      tree.x-=ux*3;tree.y-=uy*3;
+    }
+  }
+}
+
+function northGatePanel(gate){
+  const {x,y,angle}=northGatePose(gate);
+  const width=gate.w*.35,center=(width-gate.w)/2;
+  return [x+Math.cos(angle)*center,y+Math.sin(angle)*center,.07,
+    Math.cos(angle)*width/2,Math.sin(angle)*width/2];
+}
+
+function addNorthGate(gate){
+  const {x,y,angle}=northGatePose(gate);
+  const group=new THREE.Group();group.name='North Gate sandstone entrance';
+  group.position.set(x,0,-y);group.rotation.y=angle;S.add(group);
+  const sandstone=new THREE.MeshStandardMaterial({color:0xb5a388,roughness:.93});
+  const joints=new THREE.MeshStandardMaterial({color:0x95866f,roughness:.94});
+  const steel=new THREE.MeshStandardMaterial({color:0x8d8671,metalness:.42,roughness:.72});
+  const box=(material,x,y,z,w,h,d)=>{
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;group.add(m);return m;
+  };
+  const post=gate.w/2+.60;
+  for(const side of [-1,1]){
+    const u=side*post;
+    box(sandstone,u,1.56,0,1.18,3.12,1.18);
+    for(const offset of [-.44,.44])box(sandstone,u+offset,3.43,0,.3,.62,1.18);
+    box(sandstone,u,3.85,0,1.18,.22,1.18);
+    for(let y=.44;y<3.1;y+=.44)
+      box(joints,u,y,.591,1.16,.013,.009);
+  }
+  const width=gate.w*.35,center=(width-gate.w)/2;
+  for(const [cx,cz,w,angle] of [[center,0,width,0],[gate.w/2,-.83,1.65,Math.PI/2]]){
+    const leaf=new THREE.Group();leaf.position.set(cx,0,cz);leaf.rotation.y=angle;group.add(leaf);
+    for(let i=0;i<=8;i++){
+      const bar=box(steel,0,1.14,0,i===0||i===8?.043:.021,2.08,.033);
+      leaf.add(bar);bar.position.x=w*(i/8-.5);
+    }
+    for(let i=0;i<=8;i++){
+      const bar=box(steel,0,.13+i*.253,0,w,.024,.028);
+      leaf.add(bar);
+    }
+  }
+  const signX=-post-1.75;
+  box(sandstone,signX,.88,0,2.3,1.76,.47);
+  const face=tex(512,256,(ctx,w,h)=>{
+    ctx.fillStyle='#3c515b';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#d3d7cc';ctx.lineWidth=6;ctx.strokeRect(9,9,w-18,h-18);
+    ctx.fillStyle='#f4f0db';ctx.textAlign='center';ctx.font='bold 69px Arial';
+    ctx.fillText('NSUT CAMPUS',w/2,112,w-34);
+    ctx.fillText('NORTH GATE',w/2,203,w-34);
+  });
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.16,1.08),new THREE.MeshBasicMaterial({map:face}));
+  sign.position.set(signX,1.55,.251);group.add(sign);
+  obstacles.push(...gateFootprints(gate));
+  obstacles.push([x+Math.cos(angle)*signX,y+Math.sin(angle)*signX,.25,Math.cos(angle)*1.15,Math.sin(angle)*1.15]);
+  bakeDetails(group);
+}
+
 function addMainGate(gate){
   const [gx,gy]=P(gate.c),[dx,dy]=gate.d;
   const group=new THREE.Group();
