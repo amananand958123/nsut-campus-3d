@@ -212,7 +212,7 @@ body:has(#dismount:not([hidden])) #portal-cue{display:none!important}
  <label for="research-building">Building</label><select id="research-building"></select>
  <label for="research-query">Search the room directory</label>
  <input id="research-query" type="search" placeholder="Room number or name">
- <p>Room locations are based on published listings. Walkable previews use representative floor plans.</p>
+ <p>The directory includes published listings and video references. Walkable previews use representative floor plans.</p>
  <div id="research-results" aria-live="polite"></div>
 </dialog>
 <dialog id="floor-dialog" aria-labelledby="floor-heading">
@@ -6347,9 +6347,16 @@ const openBuildingResearch=(()=>{
    };
   }
  }
+ // Video references have no route target until the door is tied to the surveyed layout.
+ const videoRooms=[
+  {b:12821732,r:'112',t:'Room 112',building:'Block 5',k:'Video reference',s:[],
+   n:'Clip 134810, 01:12–01:59. After the ascent, the camera follows the gallery into a corridor and reaches 112 near a bright window. Exact doorway position is unconfirmed.'},
+  {b:12821732,r:'',t:'Database Lab',building:'Block 5',k:'Video reference',s:[],
+   n:'Clip 134810, 04:21–04:32. The sign is on a pale door in a corridor with a stone base. The footage does not establish the room number or its position relative to the stairs.'}
+ ];
  function render(){
   const id=buildings.value, terms=query.value.toLowerCase().trim().split(/\s+/);
-  const matching=RESEARCH.rooms.filter(room=>{
+  const matching=[...RESEARCH.rooms,...videoRooms].filter(room=>{
    if(id&&String(room.b??'north')!==id)return false;
    const alias=room.b===12821733?'8A/'+room.r+' '+room.r+'/8A':'';
    const label=[room.r,room.t,room.building,room.f,alias].join(' ').toLowerCase();
@@ -6386,7 +6393,7 @@ const openBuildingResearch=(()=>{
   paragraph(results,'p',matching.length+' room reference'+(matching.length===1?'':'s'));
   for(const room of matching) {
    const item=document.createElement('article');
-   paragraph(item,'strong',room.r+' · '+room.t);
+   paragraph(item,'strong',room.r&&room.t!=='Room '+room.r?room.r+' · '+room.t:room.t);
    paragraph(item,'p',room.building+(room.f?' · '+room.f+' floor':'')+' · '+room.k);
    if(room.n)paragraph(item,'p',room.n);
    for(const key of room.s)source(item,RESEARCH.urls[key],key+' ↗');
