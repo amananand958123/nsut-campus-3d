@@ -2721,6 +2721,17 @@ function buildInterior(layout) {
           g.font='16px Arial';g.fillText('PREVIEW  /  UPPER '+room.letter,x+145,z+72);
           g.fillStyle='#1d2223';
           for(const u of [128,263])for(const v of [0,81])g.fillRect(x+u,z+v,17,19);
+          if(room.referenceRoom==='115'){
+            // 134810 at 02:26. A narrow nameplate sits above a separate notice.
+            g.fillStyle='#343832';g.fillRect(x+128,z,280,44);
+            g.fillStyle='#f4f0d9';g.font='bold 20px Arial';
+            g.fillText('GENERAL COMPUTATION LAB',x+140,z+29,255);
+            g.fillStyle='#ddd8c4';g.fillRect(x+128,z+46,280,54);
+            g.fillStyle='#f8f5e6';g.fillRect(x+138,z+51,260,44);
+            g.fillStyle='#323631';g.font='16px Arial';
+            g.fillText('GENERAL COMPUTATION LAB',x+148,z+70,240);
+            g.fillText('Room 115 reference',x+148,z+89);
+          }
           continue;
         }
         g.fillStyle=i<15?'#17453f':'#243f61';g.fillRect(x,z,408,100);
@@ -3060,7 +3071,12 @@ function buildInterior(layout) {
           const high=side<0 ? .339 : .202;
           const panel=side*doorHalf;
           item('steel',shift+panel,noticeH,noticeZ,.029,high+.038,wide+.042);
-          printed(u=>portal(panel-side*.018,noticeZ-side*u),0,noticeH,wide,high,col+128,row,280,100);
+          const noticeFace=u=>portal(panel-side*.018,noticeZ-side*u);
+          if(side>0){
+            item('charcoal',shift+panel,noticeH+.181,noticeZ,.029,.105,wide+.039);
+            printed(noticeFace,0,noticeH+.181,wide,.092,col+128,row,280,44);
+            printed(noticeFace,0,noticeH,wide,high,col+128,row+46,280,54);
+          }else printed(noticeFace,0,noticeH,wide,high,col+128,row,280,100);
           for(const h of [-1,1])for(const k of [-1,1])
             item('charcoal',shift+panel-side*.022,noticeH+h*(high/2+.003),noticeZ+k*wide/2,.016,.032,.037);
           if(side>0){
